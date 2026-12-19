@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Docs contain role tables and placeholder examples, not secrets"
+paths = ['''(?i)(read|readme)\.md''']
