@@ -1,14 +1,15 @@
-import React from 'react'
+﻿import React from 'react'
 
-
-const Header = ({Data}) => {
-  // console.log(Data.tasks.active)
-  return (
-    <div className='flex justify-between items-end'>
-            <h1 className='text-2xl font-medium'>Hello,<br /><span className='text-3xl font-semibold'>{Data.firstName} 👏</span> </h1>
-            <button className='bg-red-600 px-4 py-2 rounded-lg'>Log Out</button> 
+const Header = ({ Data, onLogout }) => (
+  <header className="flex items-end justify-between gap-4">
+    <div>
+      <p className="text-sm text-gray-400">Welcome back,</p>
+      <h1 className="text-3xl font-semibold">{Data?.firstName || 'Admin'}</h1>
     </div>
-  )
-}
+    <button type="button" onClick={onLogout} className="rounded-lg bg-red-600 px-5 py-3 font-medium text-white transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-300">
+      Log out
+    </button>
+  </header>
+)
 
 export default Header

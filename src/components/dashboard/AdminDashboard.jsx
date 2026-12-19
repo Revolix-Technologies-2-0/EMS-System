@@ -1,13 +1,13 @@
-import React from "react";
+﻿import React from "react";
 import Header from "../../assets/Others/Header";
 import CreateTask from "../../assets/Others/CreateTask";
 import AllTask from "../../assets/Others/AllTask";
 
-const AdminDashboard = () => {
+const AdminDashboard = ({ onLogout }) => {
   return (
     <>
       <div className="h-screen p-10">
-        <Header />
+        <Header onLogout={onLogout} />
         <CreateTask/>
         <AllTask/>
       </div>
@@ -16,3 +16,4 @@ const AdminDashboard = () => {
 };
 
 export default AdminDashboard;
+
