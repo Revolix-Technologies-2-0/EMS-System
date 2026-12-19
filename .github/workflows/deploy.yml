@@ -1,0 +1,64 @@
+name: ems-frontend-ci-cd
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks (secrets scan)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --redact --verbose
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
+      - name: Semgrep (SAST)
+        run: docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:latest semgrep scan --config p/javascript --config p/react --config p/security-audit --error
+
+  build-scan-push:
+    needs: security
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/ems-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t $IMAGE:${{ github.sha }} .
+      - name: Trivy (image scan)
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 ${{ env.IMAGE }}:${{ github.sha }}
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Push image
+        run: docker push $IMAGE:${{ github.sha }}
+
+  deploy:
+    needs: build-scan-push
+    runs-on: ubuntu-latest
+    steps:
+      - uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: |
+            set -e
+            docker network create ems-net 2>/dev/null || true
+            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ems-frontend:${{ github.sha }}
+            docker rm -f ems-frontend 2>/dev/null || true
+            docker run -d --name ems-frontend --restart unless-stopped \
+              --network ems-net -p 80:80 -p 443:443 -p 443:443/udp \
+              -e SITE_ADDRESS=${{ vars.SITE_ADDRESS }} \
+              -v caddy_data:/data -v caddy_config:/config \
+              --security-opt no-new-privileges --cap-drop ALL --cap-add NET_BIND_SERVICE \
+              --memory 150m \
+              ${{ secrets.DOCKERHUB_USERNAME }}/ems-frontend:${{ github.sha }}
+            docker image prune -f
