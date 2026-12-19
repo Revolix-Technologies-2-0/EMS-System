@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useState } from 'react'
 import Login from './components/auth/login'
-import EmployeeDashboard from './components/dashboard/employeedashboard'
+import EmployeeDashboard from './components/dashboard/EmployeeDashboard'
 import AdminDashboard from './components/dashboard/AdminDashboard'
 import { getLocalStorage, setLocalStorage } from './utils/localStorage'
 import { AuthContext } from './context/AuthProvider'
