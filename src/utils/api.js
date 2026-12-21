@@ -81,3 +81,10 @@ export function createApi(token, onUnauthorized) {
     del: (path) => call(path, 'DELETE'),
   }
 }
+
+/* ---------- Sign-up + OTP (endpoints must exist on the backend) ---------- */
+Object.assign(authApi, {
+  signup: (data) => apiRequest('/auth/signup', { method: 'POST', body: JSON.stringify(data) }),
+  verifyOtp: (email, otp) => apiRequest('/auth/verify-otp', { method: 'POST', body: JSON.stringify({ email, otp }) }),
+  resendOtp: (email) => apiRequest('/auth/resend-otp', { method: 'POST', body: JSON.stringify({ email }) }),
+})

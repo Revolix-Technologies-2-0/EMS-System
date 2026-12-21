@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import './styles/app.css'
 import AppShell from './components/layout/AppShell'
 import { AppProvider, roleOf } from './context/AppContext'
-import Login from './components/auth/login'
+import AuthFlow from './components/auth/AuthFlow'
 import { authApi, getApiErrorMessage } from './utils/api'
 
 const TOKEN_KEY = 'ems.auth.token'
@@ -56,7 +56,7 @@ export default function App() {
   }, [])
 
   if (loading) return <main className="grid min-h-screen place-items-center bg-[#1c1c1c] text-white">Loading…</main>
-  if (!session) return <Login onLogin={handleLogin} loading={submitting} error={error} />
-  if (!SUPPORTED_ROLES.includes(roleOf(session.user))) return <Login onLogin={handleLogin} loading={submitting} error={`Your account role (${roleOf(session.user) || 'none'}) is not supported. Expected OWNER or WORKER.`} />
+  if (!session) return <AuthFlow onLogin={handleLogin} loading={submitting} error={error} />
+  if (!SUPPORTED_ROLES.includes(roleOf(session.user))) return <AuthFlow onLogin={handleLogin} loading={submitting} error={`Your account role (${roleOf(session.user) || 'none'}) is not supported. Expected OWNER or WORKER.`} />
   return <AppProvider session={session} onLogout={logout}><AppShell /></AppProvider>
 }
