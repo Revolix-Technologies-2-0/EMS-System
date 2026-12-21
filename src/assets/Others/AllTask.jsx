@@ -1,35 +1,12 @@
-import React from 'react'
-
-const AllTask = () => {
-  return (
-    <div id='AllTask' className='bg-[#1c1c1c] p-5 h-40 mb-2 overflow-auto rounded mt-5'>
-      <div className='bg-red-400 mb-2 py-2 px-4 flex justify-between'>
-        <h2>Hassan</h2>
-        <h3>Make a UI Design</h3>
-        <h5>Status</h5>
-      </div>
-      <div className='bg-blue-400 mb-2 py-2 px-4 flex justify-between'>
-        <h2>Hassan</h2>
-        <h3>Make a UI Design</h3>
-        <h5>Status</h5>
-      </div>
-      <div className='bg-yellow-400 mb-2 py-2 px-4 flex justify-between'>
-        <h2>Hassan</h2>
-        <h3>Make a UI Design</h3>
-        <h5>Status</h5>
-      </div>
-      <div className='bg-green-400 mb-2 py-2 px-4 flex justify-between'>
-        <h2>Hassan</h2>
-        <h3>Make a UI Design</h3>
-        <h5>Status</h5>
-      </div>
-      <div className='bg-purple-400 mb-2 py-2 px-4 flex justify-between'>
-        <h2>Hassan</h2>
-        <h3>Make a UI Design</h3>
-        <h5>Status</h5>
-      </div>
-    </div>
-  )
+export default function AllTask({ tasks = [] }) {
+  return <section className="mt-5 rounded bg-[#292929] p-5">
+    <h2 className="mb-4 text-xl font-semibold">Tasks</h2>
+    {tasks.length === 0 ? <p className="text-gray-300">No tasks found.</p> : <div className="space-y-2">
+      {tasks.map((task, index) => <article key={task.id || task._id || index} className="flex flex-wrap items-center justify-between gap-3 rounded bg-[#383838] px-4 py-3">
+        <span>{task.assignedTo?.firstName || task.employee?.firstName || task.assignedTo || task.employeeName || 'Unassigned'}</span>
+        <strong>{task.taskTitle || task.title || 'Untitled task'}</strong>
+        <span className="capitalize">{task.status || 'New'}</span>
+      </article>)}
+    </div>}
+  </section>
 }
-
-export default AllTask
