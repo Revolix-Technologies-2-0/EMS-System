@@ -2,29 +2,12 @@
 
 ## API configuration
 
-The frontend reads `VITE_API_URL` at build time. When it is unset, requests use the same-origin `/api` path. The included Caddy configuration already reverse proxies `/api/*` to `ems-backend:4300`.
+The frontend reads `VITE_API_URL` at build time. When it is unset, requests use same-origin `/api`. The included Caddy config reverse proxies `/api/*` to `ems-backend:4300`.
 
-For a separate API server, set `VITE_API_URL` to its API root, for example:
+For another API host, set `VITE_API_URL` to its API root, such as `https://api.example.com/api`. For local development, add `VITE_API_URL=http://localhost:4300/api` to `.env.local` and restart Vite. Docker builds accept `--build-arg VITE_API_URL=https://api.example.com/api`.
 
-```env
-VITE_API_URL=https://api.example.com/api
-```
+## Available API integration
 
-For local Vite development, create a `.env.local` with `VITE_API_URL=http://localhost:4300/api`. Restart Vite after changing the value. For Docker deployments, pass it as a build argument and expose it to the Vite build:
+The frontend calls `POST /auth/login` with `{ "email": "...", "password": "..." }`. The response needs a `token` (or `accessToken`) and a `user` object with a `role` or `userType`. Task dashboards can display a `tasks` array from the response or from `user.tasks`.
 
-```dockerfile
-ARG VITE_API_URL=/api
-ENV VITE_API_URL=$VITE_API_URL
-RUN npm run build
-```
-
-## API contract used by the frontend
-
-All endpoints are relative to the configured API root:
-
-- `POST /auth/login`, JSON body `{ "email": "...", "password": "..." }`; returns `{ "token": "...", "user": { "id": "...", "firstName": "...", "role": "admin|employee" } }`. `accessToken` is accepted in place of `token`.
-- `GET /auth/me`, bearer token; returns the user object or `{ "user": ... }`.
-- `GET /tasks`, bearer token; returns an array or `{ "tasks": [...] }`. The server should return the authenticated employee's tasks for employees and all tasks for admins.
-- `POST /tasks`, bearer token; accepts `taskTitle`, `taskDate`, `assignedTo`, `category`, and `taskDescription`; returns the created task or `{ "task": ... }`.
-
-Login credentials and role validation must be implemented by the backend. No demo accounts, passwords, or seeded task records are included in the frontend.
+The current backend does not expose `GET /auth/me` or `/tasks`, so the frontend does not call those endpoints. Task creation is unavailable until the backend provides a route for it.

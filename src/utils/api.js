@@ -30,14 +30,6 @@ export const authApi = {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   }),
-  me: (token) => apiRequest('/auth/me', { token }),
-}
-
-export const tasksApi = {
-  list: (token) => apiRequest('/tasks', { token }),
-  create: (token, task) => apiRequest('/tasks', {
-    method: 'POST', token, body: JSON.stringify(task),
-  }),
 }
 
 export function getApiErrorMessage(error) {
