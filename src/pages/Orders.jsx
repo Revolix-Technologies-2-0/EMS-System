@@ -4,13 +4,14 @@ import useResource from '../hooks/useResource'
 import useAction from '../hooks/useAction'
 import { asList, asPage, qs, unwrap } from '../utils/api'
 import { Button, DataTable, ErrorBox, Field, FormModal, LineItems, Loading, Modal, PageHeader, Pager, Panel, Pill } from '../components/ui'
-import { date, first, label, money } from '../utils/format'
+import { date, first, label, money, num, subtract } from '../utils/format'
 
-const STATUSES = ['PROCESSING', 'PACKING', 'DISPATCHED', 'DELIVERED']
+const STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'READY_FOR_PICKUP', 'DISPATCHED', 'DELIVERED', 'COMPLETED']
+const FULFILLMENT = ['UNFULFILLED', 'PACKED', 'DISPATCHED', 'DELIVERED', 'RETURNED']
 const BLANK = { productId: '', productName: '', quantity: '1', unitPrice: '', fabricCost: '', stitchingCost: '' }
-const status = (o) => first(o.status, o.fulfillmentStatus)
-const totalOf = (o) => first(o.totalAmount, o.total, o.amount)
-const balanceOf = (o) => first(o.remainingAmount, o.balance, o.remaining)
+const status = (o) => o.status
+const totalOf = (o) => o.totalAmount
+const balanceOf = (o) => subtract(o.totalAmount, o.paidAmount)
 const isCancelled = (o) => /cancel/i.test(String(status(o) || ''))
 
 export default function Orders() {
@@ -41,8 +42,10 @@ export default function Orders() {
   const refreshDetail = async (id) => { try { setDetail(unwrap(await api.get(`/orders/${id}`))) } catch { setDetail(null) } reload() }
   const open = async (o) => { setDetail({ ...o, loading: true }); await refreshDetail(o.id) }
   const updateStatus = async (form) => {
-    const body = { status: form.get('status') }
-    if (body.status === 'DISPATCHED') { body.courier = String(form.get('courier') || '').trim(); body.trackingNumber = String(form.get('trackingNumber') || '').trim() }
+    const body = { status: form.get('status'), fulfillmentStatus: form.get('fulfillmentStatus') }
+    const courier = String(form.get('courierName') || '').trim(); const tracking = String(form.get('trackingNumber') || '').trim()
+    if (courier) body.courierName = courier
+    if (tracking) body.trackingNumber = tracking
     const res = await action.run(() => api.patch(`/orders/${detail.id}/status`, body), 'Order status updated')
     if (res.ok) { setDialog(null); refreshDetail(detail.id) }
   }
@@ -67,6 +70,7 @@ export default function Orders() {
         { key: 'c', header: 'Customer', render: (o) => first(o.customerName, '—') },
         { key: 'd', header: 'Date', render: (o) => date(o.createdAt) },
         { key: 's', header: 'Status', render: (o) => <Pill value={status(o)} /> },
+        { key: 'f', header: 'Payment', render: (o) => <Pill value={o.financialStatus} /> },
         { key: 'b', header: 'Balance', align: 'right', render: (o) => money(balanceOf(o)) },
         { key: 't', header: 'Total', align: 'right', render: (o) => money(totalOf(o)) },
       ]} />}
@@ -92,20 +96,17 @@ export default function Orders() {
           <div><dt>Status</dt><dd><Pill value={status(detail)} /></dd></div>
           <div><dt>Total</dt><dd>{money(totalOf(detail))}</dd></div>
           <div><dt>Balance</dt><dd>{money(balanceOf(detail))}</dd></div>
-          {(detail.courier || detail.trackingNumber) && <div><dt>Shipment</dt><dd>{[detail.courier, detail.trackingNumber].filter(Boolean).join(' · ')}</dd></div>}
+          <div><dt>Paid</dt><dd>{money(detail.paidAmount)}</dd></div>
+          <div><dt>Payment</dt><dd><Pill value={detail.financialStatus} /></dd></div>
+          <div><dt>Fulfillment</dt><dd><Pill value={detail.fulfillmentStatus} /></dd></div>
+          {(detail.courierName || detail.trackingNumber) && <div><dt>Shipment</dt><dd>{[detail.courierName, detail.trackingNumber].filter(Boolean).join(' · ')}</dd></div>}
         </dl>
         <h3 className="sub-heading">Items</h3>
         <DataTable rows={asList(detail.items)} empty="No items" columns={[
           { key: 'p', header: 'Product', render: (i) => first(i.productName, i.product?.name) },
-          { key: 'q', header: 'Qty', align: 'right', render: (i) => i.quantity },
+          { key: 'q', header: 'Qty', align: 'right', render: (i) => num(i.quantity) },
           { key: 'u', header: 'Price', align: 'right', render: (i) => money(i.unitPrice) },
           { key: 'pr', header: 'Profit', align: 'right', render: (i) => money(i.profit) },
-        ]} />
-        <h3 className="sub-heading">Payments</h3>
-        <DataTable rows={asList(detail.payments)} empty="No payments yet" columns={[
-          { key: 'd', header: 'Date', render: (p) => date(first(p.paymentDate, p.createdAt)) },
-          { key: 'm', header: 'Method', render: (p) => first(p.paymentMethod, p.method, '—') },
-          { key: 'a', header: 'Amount', align: 'right', render: (p) => money(p.amount) },
         ]} />
         {action.error && <p className="form-error" role="alert">{action.error}</p>}
         <div className="modal-actions">
@@ -117,7 +118,7 @@ export default function Orders() {
     </Modal>}
 
     {dialog === 'status' && <FormModal title="Update order status" onClose={() => setDialog(null)} onSubmit={updateStatus} busy={action.busy} error={action.error}>
-      <StatusFields current={status(detail)} />
+      <StatusFields order={detail} />
     </FormModal>}
     {dialog === 'payment' && <FormModal title="Record payment" onClose={() => setDialog(null)} onSubmit={addPayment} busy={action.busy} error={action.error} submitLabel="Save payment">
       <Field label="Amount" hint={`Balance: ${money(balanceOf(detail))}`}><input name="amount" type="number" min="0.01" step="any" required /></Field>
@@ -126,10 +127,15 @@ export default function Orders() {
   </>
 }
 
-function StatusFields({ current }) {
-  const [value, setValue] = useState(String(current || 'PROCESSING').toUpperCase())
+function StatusFields({ order }) {
+  const [value, setValue] = useState(order.status || 'CONFIRMED')
+  const [ful, setFul] = useState(order.fulfillmentStatus || 'UNFULFILLED')
+  const dispatch = value === 'DISPATCHED' || ful === 'DISPATCHED'
   return <>
-    <Field label="Status"><select name="status" value={value} onChange={(e) => setValue(e.target.value)}>{STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select></Field>
-    {value === 'DISPATCHED' && <div className="form-row"><Field label="Courier"><input name="courier" required /></Field><Field label="Tracking number"><input name="trackingNumber" required /></Field></div>}
+    <div className="form-row">
+      <Field label="Order status"><select name="status" value={value} onChange={(e) => setValue(e.target.value)}>{STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select></Field>
+      <Field label="Fulfillment"><select name="fulfillmentStatus" value={ful} onChange={(e) => setFul(e.target.value)}>{FULFILLMENT.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select></Field>
+    </div>
+    {dispatch && <div className="form-row"><Field label="Courier"><input name="courierName" defaultValue={order.courierName || ''} /></Field><Field label="Tracking number"><input name="trackingNumber" defaultValue={order.trackingNumber || ''} /></Field></div>}
   </>
 }

@@ -5,7 +5,16 @@ import { unwrap } from '../utils/api'
 import { Button, DataTable, PageHeader, Panel, Stat } from '../components/ui'
 import { first, label, num } from '../utils/format'
 
-const isScalarNum = (v) => typeof v === 'number'
+const words = (k) => label(k.replace(/([A-Z])/g, '_$1'))
+// Columns worth showing per list; anything else is hidden (ids, gids, metadata).
+const COLS = {
+  matchedProducts: ['sku', 'currentName', 'emsListedQuantity', 'shopifyAvailableQuantity'],
+  unmatchedShopifyVariants: ['sku', 'productTitle', 'variantTitle', 'reason'],
+  emsProductsWithoutShopifyMatch: ['sku', 'name', 'reason'],
+  duplicateAmbiguousSkus: ['sku', 'reason', 'proposedTotalForReview'],
+  missingInventoryData: ['sku', 'productTitle', 'reason'],
+  mappingConflicts: ['sku', 'productId', 'reason'],
+}
 
 export default function Shopify() {
   const { api } = useApp()
@@ -16,9 +25,9 @@ export default function Shopify() {
     const res = await action.run(() => api.post(`/shopify/sync/${kind}`), kind === 'apply' ? 'Shopify stock synced' : undefined)
     if (res.ok) setResult({ kind, data: unwrap(res.result) })
   }
-  const data = result?.data
-  const counts = data && typeof data === 'object' ? Object.entries(data).flatMap(([k, v]) => (isScalarNum(v) ? [[k, v]] : Array.isArray(v) ? [[k, v.length]] : v && typeof v === 'object' ? Object.entries(v).filter(([, n]) => isScalarNum(n)).map(([kk, n]) => [`${k} ${kk}`, n]) : [])) : []
-  const lists = data && typeof data === 'object' ? Object.entries(data).filter(([, v]) => Array.isArray(v) && v.length && typeof v[0] === 'object') : []
+  const data = result?.data && typeof result.data === 'object' ? result.data : null
+  const tiles = Object.entries(data?.summary || {}).filter(([, v]) => typeof v === 'number')
+  const lists = Object.entries(data || {}).filter(([, v]) => Array.isArray(v) && v.length && typeof v[0] === 'object')
 
   return <>
     <PageHeader title="Shopify sync" description="Pull Shopify’s available quantities into listed stock. Preview first; nothing is written until you apply." actions={<>
@@ -29,10 +38,10 @@ export default function Shopify() {
     {!result && !action.error && <Panel><div className="empty-state"><strong>No preview yet</strong><p>Run a preview to see matched, missing and duplicate SKUs.</p></div></Panel>}
     {result && <>
       <p className="page-description sync-kind">{result.kind === 'apply' ? 'Sync applied.' : 'Preview only — no changes made.'}</p>
-      {counts.length > 0 && <section className="stat-grid">{counts.map(([k, v]) => <Stat key={k} title={label(k.replace(/([A-Z])/g, '_$1'))} value={num(v)} />)}</section>}
+      {tiles.length > 0 && <section className="stat-grid">{tiles.map(([k, v]) => <Stat key={k} title={words(k)} value={num(v)} />)}</section>}
       {lists.map(([k, rows]) => {
-        const cols = Object.keys(rows[0]).filter((c) => typeof rows[0][c] !== 'object').slice(0, 5)
-        return <Panel key={k} title={label(k.replace(/([A-Z])/g, '_$1'))}><DataTable rows={rows} rowKey={cols[0]} columns={cols.map((c) => ({ key: c, header: label(c.replace(/([A-Z])/g, '_$1')), render: (r) => String(first(r[c], '—')) }))} /></Panel>
+        const cols = (COLS[k] || Object.keys(rows[0]).filter((c) => typeof rows[0][c] !== 'object').slice(0, 5)).filter((c) => c in rows[0])
+        return <Panel key={k} title={words(k)}><DataTable rows={rows} rowKey={cols[0]} columns={cols.map((c) => ({ key: c, header: words(c), render: (r) => String(first(r[c], '—')) }))} /></Panel>
       })}
     </>}
   </>

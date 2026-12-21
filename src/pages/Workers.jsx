@@ -22,7 +22,7 @@ export default function Workers() {
         <form className="modal-form pad" onSubmit={submit}>
           <Field label="Full name"><input name="name" required autoComplete="off" /></Field>
           <Field label="Email"><input name="email" type="email" required autoComplete="off" /></Field>
-          <Field label="Temporary password" hint="At least 8 characters. Share it securely."><input name="password" type="password" minLength={8} required autoComplete="new-password" /></Field>
+          <Field label="Temporary password" hint="8–72 characters. Share it securely."><input name="password" type="password" minLength={8} maxLength={72} required autoComplete="new-password" /></Field>
           {action.error && <p className="form-error" role="alert">{action.error}</p>}
           <div><button type="submit" className="primary-button" disabled={action.busy}>{action.busy ? 'Creating…' : 'Create worker'}</button></div>
         </form>

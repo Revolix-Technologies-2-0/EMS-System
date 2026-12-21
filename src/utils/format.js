@@ -18,3 +18,11 @@ export const dateTime = (value) => {
 }
 export const label = (value) => String(value ?? '').replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) || '—'
 export const first = (...values) => values.find((v) => v !== undefined && v !== null && v !== '')
+
+// Product.stock is [{ bucket, quantity }]; returns { BUYING, WAREHOUSE, SHOPIFY_LISTED } as numbers.
+export const stockByBucket = (product) => {
+  const out = { BUYING: 0, WAREHOUSE: 0, SHOPIFY_LISTED: 0 }
+  for (const s of product?.stock || []) out[s.bucket] = (out[s.bucket] || 0) + Number(s.quantity || 0)
+  return out
+}
+export const subtract = (a, b) => Number(a || 0) - Number(b || 0)
