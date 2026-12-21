@@ -7,7 +7,7 @@
 		Strict-Transport-Security "max-age=31536000"
 		-Server
 	}
-	handle /api/* {
+	handle_path /api/* {
 		reverse_proxy ems-backend:4300
 	}
 	handle {
