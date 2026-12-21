@@ -33,7 +33,51 @@ export const authApi = {
 }
 
 export function getApiErrorMessage(error) {
-  if (error instanceof ApiError && error.status === 401) return 'Session expired. Please log in again.'
+  if (error instanceof ApiError && error.status === 401) return 'Login rejected. Check that this email and password belong to an account in the backend.'
   if (error instanceof TypeError) return 'Could not reach the API. Check the API URL and server.'
   return error?.message || 'Something went wrong.'
+}
+
+/* ---------- Shared helpers ---------- */
+export const unwrap = (payload) => (payload && typeof payload === 'object' && 'data' in payload && !Array.isArray(payload) ? payload.data : payload)
+
+// Backend lists may arrive as [..], {data:[..]}, {items:[..]} or {orders:[..]}; always return an array.
+export function asList(payload) {
+  const data = unwrap(payload)
+  if (Array.isArray(data)) return data
+  if (data && typeof data === 'object') {
+    for (const key of ['items', 'results', 'rows', 'records']) if (Array.isArray(data[key])) return data[key]
+    const firstArray = Object.values(data).find(Array.isArray)
+    if (firstArray) return firstArray
+  }
+  return []
+}
+
+export function asPage(payload) {
+  const data = unwrap(payload)
+  const pagination = payload?.pagination || payload?.meta || data?.pagination || data?.meta || null
+  return { list: asList(payload), pagination }
+}
+
+export const qs = (params = {}) => {
+  const entries = Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null)
+  return entries.length ? `?${new URLSearchParams(entries).toString()}` : ''
+}
+
+export function createApi(token, onUnauthorized) {
+  const call = async (path, method, body) => {
+    try {
+      return await apiRequest(path, { token, method, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) })
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401 && token) onUnauthorized?.()
+      throw error
+    }
+  }
+  return {
+    get: (path) => call(path, 'GET'),
+    post: (path, body = {}) => call(path, 'POST', body),
+    put: (path, body = {}) => call(path, 'PUT', body),
+    patch: (path, body = {}) => call(path, 'PATCH', body),
+    del: (path) => call(path, 'DELETE'),
+  }
 }

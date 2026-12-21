@@ -1,0 +1,48 @@
+import { useEffect, useState } from 'react'
+import { useApp } from '../../context/AppContext'
+import { NAV } from '../../pages/routes'
+
+const currentPath = () => (window.location.hash.replace(/^#\/?/, '').split('?')[0] || 'dashboard')
+
+export default function AppShell() {
+  const { user, role, isOwner, onLogout } = useApp()
+  const [path, setPath] = useState(currentPath)
+  const [navOpen, setNavOpen] = useState(false)
+  useEffect(() => {
+    const onHash = () => { setPath(currentPath()); setNavOpen(false); window.scrollTo(0, 0) }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  const items = NAV.filter((n) => !n.ownerOnly || isOwner)
+  const active = items.find((n) => n.path === path) || items[0]
+  const Page = active.component
+  const name = user?.name || user?.firstName || user?.email || 'Account'
+  const initials = String(name).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toUpperCase() || 'U'
+  useEffect(() => { document.title = `${active.title} · EMS` }, [active])
+
+  return <div className="store-shell">
+    <a className="skip-link" href="#main">Skip to content</a>
+    <header className="topbar">
+      <button type="button" className="mobile-menu-button" onClick={() => setNavOpen((v) => !v)} aria-label="Toggle navigation" aria-expanded={navOpen}><span /><span /><span /></button>
+      <div className="brand-lockup"><span className="brand-badge" aria-hidden="true">E</span><span className="brand-word">EMS</span></div>
+      <div className="topbar-spacer" />
+      <div className="topbar-actions">
+        <span className="role-chip">{role || 'USER'}</span>
+        <button type="button" className="profile-button" onClick={onLogout}><span className="avatar" aria-hidden="true">{initials}</span><span className="profile-name">Log out</span></button>
+      </div>
+    </header>
+    <div className="workspace">
+      <aside className={`sidebar ${navOpen ? 'sidebar-open' : ''}`}>
+        <nav className="primary-nav" aria-label="Main navigation">
+          {items.map((item) => <a key={item.path} href={`#/${item.path}`} className={`nav-item ${item.path === active.path ? 'nav-active' : ''}`} aria-current={item.path === active.path ? 'page' : undefined}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{item.icon}</svg>
+            <span>{item.title}</span>
+          </a>)}
+        </nav>
+        <div className="sidebar-bottom"><p className="signed-in">Signed in as<br /><strong>{name}</strong></p></div>
+      </aside>
+      {navOpen && <button type="button" className="nav-backdrop" aria-label="Close navigation" onClick={() => setNavOpen(false)} />}
+      <main id="main" className="main-content" tabIndex={-1}><Page /></main>
+    </div>
+  </div>
+}

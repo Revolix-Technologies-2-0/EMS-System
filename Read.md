@@ -37,6 +37,12 @@ npm run seed:owner     # create the OWNER account from OWNER_* env vars
 npm run start          # or: npm run dev (nodemon)
 ```
 
+This project uses Prisma 7. Prisma reads the schema path and database URL from
+`prisma.config.ts`; the schema is `src/prisma/schema.prisma`. The generated
+client is written to `src/generated/prisma`, so regenerate it after installing
+dependencies or changing the schema. The application connects to PostgreSQL
+through Prisma's `@prisma/adapter-pg` adapter and the `DATABASE_URL` above.
+
 ---
 
 ## Roles & Authentication
@@ -300,9 +306,14 @@ node src/scripts/importShopifyCatalog.script.js
 
 ## Database Setup
 
+The Prisma CLI configuration is in `prisma.config.ts`. It provides the schema
+path, `DATABASE_URL`, and seed command; the datasource URL is therefore not
+declared in the Prisma schema. Run these commands from the project root:
+
 ```bash
 npx prisma validate      # validate schema
 npx prisma generate      # generate client
+npx prisma migrate dev   # create and apply a migration during development
 npx prisma migrate status
 npx prisma migrate deploy
 ```
@@ -310,7 +321,7 @@ npx prisma migrate deploy
 Migrations are additive — they create stock buckets, order/invoice tables, Shopify mapping columns, and movement type extensions without dropping existing data.
 
 ---
-    
+
 ## Tests
 
 ```bash
