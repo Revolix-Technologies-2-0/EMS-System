@@ -4,8 +4,10 @@ import Signup from './Signup'
 import VerifyOtp from './VerifyOtp'
 import { authApi, getApiErrorMessage } from '../../utils/api'
 
-// The backend has no sign-up/OTP routes yet; the link stays hidden until VITE_ENABLE_SIGNUP=true.
-const SIGNUP_ENABLED = import.meta.env.VITE_ENABLE_SIGNUP === 'true'
+// Set VITE_ENABLE_SIGNUP=false to hide the sign-up link.
+const SIGNUP_ENABLED = import.meta.env.VITE_ENABLE_SIGNUP !== 'false'
+// The backend may not expose these routes yet; a 404 means exactly that.
+const friendly = (err) => (err?.status === 404 ? 'Sign-up isn’t available on the server yet. Please ask an owner to create your account.' : getApiErrorMessage(err))
 
 // view: 'login' | 'signup' | 'verify'. Sign-up -> email OTP -> back to log in.
 export default function AuthFlow({ onLogin, loading, error: loginError }) {
@@ -19,13 +21,13 @@ export default function AuthFlow({ onLogin, loading, error: loginError }) {
   const signup = async (data) => {
     setBusy(true); setError('')
     try { await authApi.signup(data); setPending({ email: data.email }); go('verify') }
-    catch (err) { setError(getApiErrorMessage(err)) }
+    catch (err) { setError(friendly(err)) }
     finally { setBusy(false) }
   }
   const verify = async (otp) => {
     setBusy(true); setError('')
     try { await authApi.verifyOtp(pending.email, otp); setNotice('Email verified. You can log in now.'); go('login') }
-    catch (err) { setError(getApiErrorMessage(err)) }
+    catch (err) { setError(friendly(err)) }
     finally { setBusy(false) }
   }
   const resend = async () => {

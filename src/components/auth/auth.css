@@ -49,3 +49,13 @@
 .showcase-brand { display: flex; align-items: center; gap: 14px; }
 .showcase-brand .showcase-eyebrow { margin: 0; color: #fff; font-size: 20px; letter-spacing: .02em; text-transform: none; }
 .showcase-top { gap: 28px; }
+/* Short screens: keep the whole showcase visible instead of clipping it */
+@media (min-width: 901px) and (max-height: 860px) {
+  .auth-showcase { gap: 16px; padding-top: 28px; padding-bottom: 24px; }
+  .showcase-top { gap: 16px; }
+  .showcase-top h2 { font-size: 28px; }
+  .ticker { height: 130px; }
+  .ticker-track li { height: 54px; margin-bottom: 6px; }
+  .bars { height: 44px; }
+}
+.auth-showcase { min-height: 100vh; }
