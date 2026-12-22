@@ -49,3 +49,10 @@
 .showcase-brand { display: flex; align-items: center; gap: 14px; }
 .showcase-brand .showcase-eyebrow { margin: 0; color: #fff; font-size: 20px; letter-spacing: .02em; text-transform: none; }
 .showcase-top { gap: 28px; }
+
+/* Password show/hide toggle */
+.pw-wrap { position: relative; display: block; }
+.pw-input { padding-right: 44px; }
+.pw-toggle { position: absolute; top: 0; right: 0; height: 44px; width: 44px; display: grid; place-items: center; border: 0; background: transparent; color: #5d6a63; cursor: pointer; border-radius: 8px; }
+.pw-toggle:hover { color: #202b25; }
+.pw-toggle:focus-visible { outline: 2px solid #008060; outline-offset: -2px; }

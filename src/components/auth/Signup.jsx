@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import AuthLayout from './AuthLayout'
+import PasswordInput from './PasswordInput'
 
 export default function Signup({ onSubmit, busy, error, onLogin }) {
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
@@ -19,8 +20,8 @@ export default function Signup({ onSubmit, busy, error, onLogin }) {
     <form onSubmit={submit} className="auth-form">
       <label className="auth-field">Full name<input className="auth-input" value={form.name} onChange={set('name')} required autoComplete="name" /></label>
       <label className="auth-field">Email<input className="auth-input" type="email" value={form.email} onChange={set('email')} required autoComplete="email" /></label>
-      <div className="auth-field"><label htmlFor="su-pass">Password</label><input id="su-pass" aria-describedby="su-pass-hint" className="auth-input" type="password" value={form.password} onChange={set('password')} required minLength={8} autoComplete="new-password" /><small id="su-pass-hint">At least 8 characters.</small></div>
-      <label className="auth-field">Confirm password<input className="auth-input" type="password" value={form.confirm} onChange={set('confirm')} required autoComplete="new-password" /></label>
+      <div className="auth-field"><label htmlFor="su-pass">Password</label><PasswordInput id="su-pass" aria-describedby="su-pass-hint" value={form.password} onChange={set('password')} required minLength={8} autoComplete="new-password" /><small id="su-pass-hint">At least 8 characters.</small></div>
+      <label className="auth-field">Confirm password<PasswordInput value={form.confirm} onChange={set('confirm')} required autoComplete="new-password" /></label>
       <button disabled={busy} className="auth-btn">{busy ? 'Creating account…' : 'Sign up'}</button>
     </form>
   </AuthLayout>

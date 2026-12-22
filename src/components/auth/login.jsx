@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import AuthLayout from './AuthLayout'
+import PasswordInput from './PasswordInput'
 
 export default function Login({ onLogin, loading, error, notice, onSignup }) {
   const [email, setEmail] = useState('')
@@ -17,7 +18,7 @@ export default function Login({ onLogin, loading, error, notice, onSignup }) {
         <input className="auth-input" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" type="email" />
       </label>
       <label className="auth-field">Password
-        <input className="auth-input" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" type="password" />
+        <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
       </label>
       <button disabled={loading} className="auth-btn">{loading ? 'Logging in…' : 'Log in'}</button>
     </form>
