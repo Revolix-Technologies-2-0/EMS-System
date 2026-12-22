@@ -28,7 +28,8 @@ export default function Account() {
     const res = await action.run(() => authApi.changePassword(token, currentPassword, newPassword), 'Password changed')
     if (res.ok) form.reset()
   }
-  const rows = [['Name', profile?.name], ['Email', profile?.email], ['Role', role]]
+  const company = profile?.companyName || profile?.company?.name || profile?.company
+  const rows = [['Name', profile?.name], ['Email', profile?.email], ['Role', role], ...(company && typeof company === 'string' ? [['Company', company]] : [])]
   const error = localError || action.error
   return <>
     <PageHeader title="Account" description="Your profile and password." />

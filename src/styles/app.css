@@ -260,3 +260,6 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .nav-item[data-nav="workers"]:hover > svg, .nav-item[data-nav="vendors"]:hover > svg { animation: nav-pulse .5s ease; }
 .brand-badge svg { display: block; }
 @media (prefers-reduced-motion: reduce) { .nav-item, .nav-item:hover, .nav-item:hover > svg { animation: none !important; transform: none !important; transition: none; } }
+.company-chip { max-width: 180px; margin-left: 4px; padding: 3px 9px; overflow: hidden; border-radius: 99px; color: #fff; background: #0003; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.signed-in-company { color: #5d6a63; font-size: 12px; }
+@media (max-width: 760px) { .company-chip { display: none; } }

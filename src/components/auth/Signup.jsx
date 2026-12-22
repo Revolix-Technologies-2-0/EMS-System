@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import AuthLayout from './AuthLayout'
 import PasswordInput from './PasswordInput'
+import RolePicker from './RolePicker'
 
 export default function Signup({ onSubmit, busy, error, onLogin }) {
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
+  const [form, setForm] = useState({ role: '', companyName: '', name: '', email: '', password: '', confirm: '' })
   const [localError, setLocalError] = useState('')
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const submit = (event) => {
@@ -11,13 +12,17 @@ export default function Signup({ onSubmit, busy, error, onLogin }) {
     if (form.password.length < 8) return setLocalError('Password must be at least 8 characters.')
     if (form.password !== form.confirm) return setLocalError('Passwords do not match.')
     setLocalError('')
-    onSubmit({ name: form.name.trim(), email: form.email.trim(), password: form.password })
+    const isOwner = form.role === 'OWNER'
+    if (isOwner && !form.companyName.trim()) return setLocalError('Enter your company name.')
+    onSubmit({ name: form.name.trim(), email: form.email.trim(), password: form.password, role: form.role, ...(isOwner ? { companyName: form.companyName.trim() } : {}) })
   }
   const message = localError || error
   return <AuthLayout title="Create your account" subtitle="We’ll email you a 6-digit code to verify it."
     footer={<>Already have an account? <button type="button" className="auth-link" onClick={onLogin}>Log in</button></>}>
     {message && <p role="alert" className="auth-error">{message}</p>}
     <form onSubmit={submit} className="auth-form">
+      <RolePicker value={form.role} onChange={(role) => setForm((f) => ({ ...f, role }))} legend="Sign up as" name="su-role" />
+      {form.role === 'OWNER' && <label className="auth-field">Company name<input className="auth-input" value={form.companyName} onChange={set('companyName')} required maxLength={120} autoComplete="organization" /></label>}
       <label className="auth-field">Full name<input className="auth-input" value={form.name} onChange={set('name')} required autoComplete="name" /></label>
       <label className="auth-field">Email<input className="auth-input" type="email" value={form.email} onChange={set('email')} required autoComplete="email" /></label>
       <div className="auth-field"><label htmlFor="su-pass">Password</label><PasswordInput id="su-pass" aria-describedby="su-pass-hint" value={form.password} onChange={set('password')} required minLength={8} autoComplete="new-password" /><small id="su-pass-hint">At least 8 characters.</small></div>

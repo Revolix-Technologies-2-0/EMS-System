@@ -18,6 +18,7 @@ export default function AppShell() {
   const active = items.find((n) => n.path === path) || items[0]
   const Page = active.component
   const name = user?.name || user?.firstName || user?.email || 'Account'
+  const company = user?.companyName || user?.company?.name || (typeof user?.company === 'string' ? user.company : '')
   const initials = String(name).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toUpperCase() || 'U'
   useEffect(() => { document.title = `${active.title} · EMS` }, [active])
 
@@ -25,7 +26,7 @@ export default function AppShell() {
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="topbar">
       <button type="button" className="mobile-menu-button" onClick={() => setNavOpen((v) => !v)} aria-label="Toggle navigation" aria-expanded={navOpen}><span /><span /><span /></button>
-      <div className="brand-lockup"><span className="brand-badge" aria-hidden="true"><ShopifyMark size={22} /></span><span className="brand-word">EMS</span></div>
+      <div className="brand-lockup"><span className="brand-badge" aria-hidden="true"><ShopifyMark size={22} /></span><span className="brand-word">EMS</span>{company && <span className="company-chip" title={company}>{company}</span>}</div>
       <div className="topbar-spacer" />
       <div className="topbar-actions">
         <span className="role-chip">{role || 'USER'}</span>
@@ -41,7 +42,7 @@ export default function AppShell() {
             <span>{item.title}</span>
           </a>)}
         </nav>
-        <div className="sidebar-bottom"><p className="signed-in">Signed in as<br /><strong>{name}</strong></p></div>
+        <div className="sidebar-bottom"><p className="signed-in">Signed in as<br /><strong>{name}</strong>{company && <><br /><span className="signed-in-company">{company}</span></>}</p></div>
       </aside>
       {navOpen && <button type="button" className="nav-backdrop" aria-label="Close navigation" onClick={() => setNavOpen(false)} />}
       <main id="main" className="main-content" tabIndex={-1}><Page /></main>
