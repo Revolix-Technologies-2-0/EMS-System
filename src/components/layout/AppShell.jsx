@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { NAV } from '../../pages/routes'
+import { ShopifyMark } from '../auth/AuthLayout'
 
 const currentPath = () => (window.location.hash.replace(/^#\/?/, '').split('?')[0] || 'dashboard')
 
@@ -24,7 +25,7 @@ export default function AppShell() {
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="topbar">
       <button type="button" className="mobile-menu-button" onClick={() => setNavOpen((v) => !v)} aria-label="Toggle navigation" aria-expanded={navOpen}><span /><span /><span /></button>
-      <div className="brand-lockup"><span className="brand-badge" aria-hidden="true">E</span><span className="brand-word">EMS</span></div>
+      <div className="brand-lockup"><span className="brand-badge" aria-hidden="true"><ShopifyMark size={22} /></span><span className="brand-word">EMS</span></div>
       <div className="topbar-spacer" />
       <div className="topbar-actions">
         <span className="role-chip">{role || 'USER'}</span>
@@ -35,7 +36,7 @@ export default function AppShell() {
     <div className="workspace">
       <aside className={`sidebar ${navOpen ? 'sidebar-open' : ''}`}>
         <nav className="primary-nav" aria-label="Main navigation">
-          {items.map((item) => <a key={item.path} href={`#/${item.path}`} className={`nav-item ${item.path === active.path ? 'nav-active' : ''}`} aria-current={item.path === active.path ? 'page' : undefined}>
+          {items.map((item) => <a key={item.path} data-nav={item.path} href={`#/${item.path}`} className={`nav-item ${item.path === active.path ? 'nav-active' : ''}`} aria-current={item.path === active.path ? 'page' : undefined}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{item.icon}</svg>
             <span>{item.title}</span>
           </a>)}
