@@ -121,7 +121,7 @@ export default function Orders() {
       <StatusFields order={detail} />
     </FormModal>}
     {dialog === 'payment' && <FormModal title="Record payment" onClose={() => setDialog(null)} onSubmit={addPayment} busy={action.busy} error={action.error} submitLabel="Save payment">
-      <Field label="Amount" hint={`Balance: ${money(balanceOf(detail))}`}><input name="amount" type="number" min="0.01" step="any" required /></Field>
+      <Field label="Amount" hint={`Balance: ${money(balanceOf(detail))}`}><input name="amount" type="number" min="0.01" max={Math.max(Number(balanceOf(detail)) || 0, 0.01)} step="any" required /></Field>
       <Field label="Payment method"><input name="paymentMethod" placeholder="Cash" /></Field>
     </FormModal>}
   </>

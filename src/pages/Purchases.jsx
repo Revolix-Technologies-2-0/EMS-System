@@ -112,7 +112,7 @@ export default function Purchases() {
     </Modal>}
 
     {paying && <FormModal title="Record vendor payment" onClose={() => setPaying(null)} onSubmit={pay} busy={action.busy} error={action.error} submitLabel="Save payment">
-      <Field label="Amount" hint={`Outstanding: ${money(paying.outstandingBalance)}`}><input name="amount" type="number" min="0.01" step="0.01" required /></Field>
+      <Field label="Amount" hint={`Outstanding: ${money(paying.outstandingBalance)}`}><input name="amount" type="number" min="0.01" max={Math.max(Number(paying.outstandingBalance) || 0, 0.01)} step="0.01" required /></Field>
       <div className="form-row"><Field label="Payment date"><input name="paymentDate" type="date" required defaultValue={today()} /></Field><Field label="Reference"><input name="reference" placeholder="Bank transfer ref" /></Field></div>
     </FormModal>}
   </>

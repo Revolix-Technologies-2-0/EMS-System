@@ -101,7 +101,7 @@ export default function Invoices() {
       </>}
     </Modal>}
     {paying && <FormModal title="Record payment" onClose={() => setPaying(false)} onSubmit={pay} busy={action.busy} error={action.error} submitLabel="Save payment">
-      <Field label="Amount" hint={`Balance: ${money(balanceOf(detail))}`}><input name="amount" type="number" min="0.01" step="0.01" required /></Field>
+      <Field label="Amount" hint={`Balance: ${money(balanceOf(detail))}`}><input name="amount" type="number" min="0.01" max={Math.max(Number(balanceOf(detail)) || 0, 0.01)} step="0.01" required /></Field>
       <Field label="Payment method"><input name="paymentMethod" placeholder="Cash" /></Field>
     </FormModal>}
   </>

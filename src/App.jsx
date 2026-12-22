@@ -49,7 +49,7 @@ export default function App() {
     return () => { active = false }
   }, [clearSession])
 
-  const handleLogin = async (email, password, wantedRole) => {
+  const handleLogin = async (email, password) => {
     setSubmitting(true); setError('')
     try {
       const payload = await authApi.login(email, password)
@@ -57,10 +57,6 @@ export default function App() {
       const token = payload?.token || payload?.accessToken || payload?.data?.token || payload?.data?.accessToken
       if (!user || !userRole(user)) throw new Error('Login response must include a user with a role.')
       if (!token) throw new Error('Login response must include a token.')
-      if (wantedRole && userRole(user) !== wantedRole.toLowerCase()) {
-        const actual = roleOf(user)
-        throw new Error(`This is ${actual === 'OWNER' ? 'an Owner' : 'a Worker'} account. Choose “${actual === 'OWNER' ? 'Owner' : 'Worker'}” to log in.`)
-      }
       sessionStorage.setItem(TOKEN_KEY, token)
       sessionStorage.setItem('ems.auth.user', JSON.stringify(user))
       setSession({ token, user })

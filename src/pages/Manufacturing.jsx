@@ -30,7 +30,7 @@ export default function Manufacturing() {
   const open = async (r) => { setDetail({ ...r, loading: true }); try { setDetail(unwrap(await api.get(`/manufacturing/runs/${r.id}`))) } catch { setDetail(r) } }
 
   return <>
-    <PageHeader title="Manufacturing" description="Raw materials used and finished goods produced." actions={isOwner && <Button variant="primary" onClick={() => { action.clearError(); setMaterials([{ ...RAW }]); setCreating(true) }}>New run</Button>} />
+    <PageHeader title="Manufacturing" description="Raw materials used and finished goods produced. Finished goods are added to Warehouse stock." actions={isOwner && <Button variant="primary" onClick={() => { action.clearError(); setMaterials([{ ...RAW }]); setCreating(true) }}>New run</Button>} />
     <Panel title="Latest material cost per product">
       {cost.loading ? <Loading /> : cost.error ? <ErrorBox message={cost.error} onRetry={cost.reload} /> : <DataTable rows={asList(cost.data)} rowKey="productId" empty="No manufacturing runs yet" columns={[
         { key: 'p', header: 'Product', render: (c) => <strong>{first(c.productName, c.product?.name, nameOf(c.productId), c.productId)}</strong> },
@@ -50,7 +50,7 @@ export default function Manufacturing() {
       : <p className="page-description">Run history is available to owners only.</p>}
 
     {creating && <FormModal wide title="New manufacturing run" onClose={() => setCreating(false)} onSubmit={create} busy={action.busy} error={action.error} submitLabel="Record run">
-      <p className="modal-note">Materials are taken out of Buying stock and the finished good is added.</p>
+      <p className="modal-note">Raw materials are taken out of Buying stock, and the finished goods go straight into Warehouse stock.</p>
       <div className="form-row">
         <Field label="Finished product"><select name="finishedProductId" required defaultValue=""><option value="" disabled>Select product</option>{products.filter((p) => p.classification === 'FINISHED_GOOD').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
         <Field label="Quantity produced"><input name="outputQuantity" type="number" min="0.000001" step="any" required /></Field>

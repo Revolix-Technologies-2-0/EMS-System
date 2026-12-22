@@ -48,7 +48,7 @@ export default function Inventory() {
       <Field label="Product" hint={dialog === 'transfer' ? 'Finished goods only.' : undefined}><select required value={productId} onChange={(e) => setProductId(e.target.value)}><option value="" disabled>Select product</option>{pool.map((p) => <option key={p.id} value={p.id}>{p.name}{p.sku ? ` (${p.sku})` : ''}</option>)}</select></Field>
       {dialog === 'transfer'
         ? <>
-          <Field label="Quantity" hint="Moves stock from Buying to Warehouse."><input name="quantity" type="number" min="0.000001" step="any" required /></Field>
+          <Field label="Quantity" hint="Moves stock from Buying to Warehouse. Finished goods made in Manufacturing are already in Warehouse."><input name="quantity" type="number" min="0.000001" step="any" required /></Field>
           {needsSetup && <>
             <p className="modal-note">This product isn’t set up for selling yet. Add a SKU and price to list it.</p>
             <div className="form-row"><Field label="SKU"><input name="sku" required /></Field><Field label="Selling price"><input name="sellingPrice" type="number" min="0" step="0.01" required /></Field></div>
