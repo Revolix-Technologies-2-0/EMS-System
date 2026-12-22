@@ -33,7 +33,7 @@ export const authApi = {
 }
 
 export function getApiErrorMessage(error) {
-  if (error instanceof ApiError && error.status === 401) return 'Login rejected. Check that this email and password belong to an account in the backend.'
+  if (error instanceof ApiError && error.status === 401 && /^Request failed/.test(error.message)) return 'Login rejected. Check that this email and password belong to an account in the backend.'
   if (error instanceof TypeError) return 'Could not reach the API. Check the API URL and server.'
   return error?.message || 'Something went wrong.'
 }
@@ -87,4 +87,13 @@ Object.assign(authApi, {
   signup: (data) => apiRequest('/auth/signup', { method: 'POST', body: JSON.stringify(data) }),
   verifyOtp: (email, otp) => apiRequest('/auth/verify-otp', { method: 'POST', body: JSON.stringify({ email, otp }) }),
   resendOtp: (email) => apiRequest('/auth/resend-otp', { method: 'POST', body: JSON.stringify({ email }) }),
+})
+
+/* ---------- Password recovery, session ---------- */
+Object.assign(authApi, {
+  forgotPassword: (email) => apiRequest('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (email, otp, newPassword) => apiRequest('/auth/reset-password', { method: 'POST', body: JSON.stringify({ email, otp, newPassword }) }),
+  me: (token) => apiRequest('/auth/me', { token }),
+  logout: (token) => apiRequest('/auth/logout', { token, method: 'POST', body: JSON.stringify({}) }),
+  changePassword: (token, currentPassword, newPassword) => apiRequest('/auth/change-password', { token, method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }),
 })

@@ -19,6 +19,11 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const clearSession = useCallback(() => {
+    sessionStorage.removeItem(TOKEN_KEY)
+    sessionStorage.removeItem('ems.auth.user')
+    setSession(null); setError('')
+  }, [])
   useEffect(() => {
     let active = true
     const token = sessionStorage.getItem(TOKEN_KEY)
@@ -27,8 +32,22 @@ export default function App() {
       sessionStorage.removeItem('ems.auth.user')
     }
     setLoading(false)
+    // Validate the stored session with GET /auth/me and refresh the user. Only a 401 signs out; network errors keep the session.
+    if (token && sessionStorage.getItem('ems.auth.user')) {
+      authApi.me(token).then((payload) => {
+        if (!active) return
+        const fresh = normalizeUser(payload)
+        if (!fresh || !userRole(fresh)) return
+        setSession((s) => {
+          if (!s) return s
+          const user = { ...s.user, ...fresh }
+          sessionStorage.setItem('ems.auth.user', JSON.stringify(user))
+          return { ...s, user }
+        })
+      }).catch((err) => { if (active && err?.status === 401) clearSession() })
+    }
     return () => { active = false }
-  }, [])
+  }, [clearSession])
 
   const handleLogin = async (email, password) => {
     setSubmitting(true); setError('')
@@ -49,14 +68,15 @@ export default function App() {
     } finally { setSubmitting(false) }
   }
 
-  const logout = useCallback(() => {
-    sessionStorage.removeItem(TOKEN_KEY)
-    sessionStorage.removeItem('ems.auth.user')
-    setSession(null); setError('')
-  }, [])
+  // Manual log out: tell the server (POST /auth/logout), then always clear locally even if the call fails.
+  const logout = useCallback(async () => {
+    const token = sessionStorage.getItem(TOKEN_KEY)
+    try { if (token) await authApi.logout(token) } catch { /* token may already be invalid */ }
+    clearSession()
+  }, [clearSession])
 
   if (loading) return <main className="grid min-h-screen place-items-center bg-[#1c1c1c] text-white">Loading…</main>
   if (!session) return <AuthFlow onLogin={handleLogin} loading={submitting} error={error} />
   if (!SUPPORTED_ROLES.includes(roleOf(session.user))) return <AuthFlow onLogin={handleLogin} loading={submitting} error={`Your account role (${roleOf(session.user) || 'none'}) is not supported. Expected OWNER or WORKER.`} />
-  return <AppProvider session={session} onLogout={logout}><AppShell /></AppProvider>
+  return <AppProvider session={session} onLogout={logout} onSessionExpired={clearSession}><AppShell /></AppProvider>
 }

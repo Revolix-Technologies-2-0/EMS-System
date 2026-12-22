@@ -28,7 +28,8 @@ export default function AppShell() {
       <div className="topbar-spacer" />
       <div className="topbar-actions">
         <span className="role-chip">{role || 'USER'}</span>
-        <button type="button" className="profile-button" onClick={onLogout}><span className="avatar" aria-hidden="true">{initials}</span><span className="profile-name">Log out</span></button>
+        <a href="#/account" className="profile-button" title="My account"><span className="avatar" aria-hidden="true">{initials}</span><span className="profile-name">{name}</span></a>
+        <button type="button" className="profile-button logout-button" onClick={onLogout}>Log out</button>
       </div>
     </header>
     <div className="workspace">

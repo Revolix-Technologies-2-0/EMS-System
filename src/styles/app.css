@@ -232,3 +232,6 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 @media (max-width: 760px) { .sidebar { box-shadow: none; } .sidebar-open { box-shadow: 8px 0 24px #18281f26; } .product-table.data-table { min-width: 480px; } }
 .data-table td.price-cell { text-align: right !important; }
 .stat-tile > span { color: var(--muted); font-size: 12px; }
+.logout-button { padding: 7px 11px; cursor: pointer; }
+.logout-button:hover { background: #0003; }
+.profile-button { text-decoration: none; }

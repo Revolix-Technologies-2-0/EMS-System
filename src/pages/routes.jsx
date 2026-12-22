@@ -8,6 +8,7 @@ import Orders from './Orders'
 import Invoices from './Invoices'
 import Shopify from './Shopify'
 import Workers from './Workers'
+import Account from './Account'
 
 const p = (d) => <path d={d} />
 export const NAV = [
@@ -21,4 +22,5 @@ export const NAV = [
   { path: 'manufacturing', title: 'Manufacturing', component: Manufacturing, icon: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></> },
   { path: 'shopify', title: 'Shopify sync', component: Shopify, ownerOnly: true, icon: <><path d="M4 12a8 8 0 0 1 14-5l2-2v6h-6l2-2a5 5 0 0 0-9 2M20 12a8 8 0 0 1-14 5l-2 2v-6h6l-2 2a5 5 0 0 0 9-2" /></> },
   { path: 'workers', title: 'Workers', component: Workers, ownerOnly: true, icon: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0M19 4v6M16 7h6" /></> },
+  { path: 'account', title: 'Account', component: Account, icon: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></> },
 ]

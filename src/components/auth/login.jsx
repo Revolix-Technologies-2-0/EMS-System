@@ -2,7 +2,7 @@ import { useState } from 'react'
 import AuthLayout from './AuthLayout'
 import PasswordInput from './PasswordInput'
 
-export default function Login({ onLogin, loading, error, notice, onSignup }) {
+export default function Login({ onLogin, loading, error, notice, onSignup, onForgot }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const submit = (event) => {
@@ -20,6 +20,7 @@ export default function Login({ onLogin, loading, error, notice, onSignup }) {
       <label className="auth-field">Password
         <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
       </label>
+      {onForgot && <p className="auth-foot" style={{ margin: 0, textAlign: 'right' }}><button type="button" className="auth-link" onClick={onForgot}>Forgot password?</button></p>}
       <button disabled={loading} className="auth-btn">{loading ? 'Logging in…' : 'Log in'}</button>
     </form>
   </AuthLayout>
