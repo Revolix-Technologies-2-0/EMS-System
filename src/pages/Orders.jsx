@@ -4,6 +4,7 @@ import useResource from '../hooks/useResource'
 import useAction from '../hooks/useAction'
 import { asList, asPage, qs, unwrap } from '../utils/api'
 import { Button, DataTable, ErrorBox, Field, FormModal, LineItems, Loading, Modal, PageHeader, Pager, Panel, Pill } from '../components/ui'
+import PaymentHistory from '../components/PaymentHistory'
 import { date, first, label, money, num, subtract } from '../utils/format'
 
 const STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'READY_FOR_PICKUP', 'DISPATCHED', 'DELIVERED', 'COMPLETED']
@@ -33,7 +34,9 @@ export default function Orders() {
     const body = {
       customerName: str('customerName'), customerPhone: str('customerPhone'), customerEmail: str('customerEmail'),
       shippingAddress: str('shippingAddress'), city: str('city'), notes: str('notes'),
-      serviceCharges: num('serviceCharges'), discount: num('discount'), paidAmount: num('paidAmount'), paymentMethod: str('paymentMethod'),
+      serviceCharges: num('serviceCharges'), discount: num('discount'),
+      // Only an owner records money received from a customer; a worker's order never carries a payment.
+      ...(isOwner ? { paidAmount: num('paidAmount'), paymentMethod: str('paymentMethod') } : {}),
       items: items.map((i) => ({ productId: i.productId, productName: i.productName || undefined, quantity: Number(i.quantity), unitPrice: Number(i.unitPrice), fabricCost: Number(i.fabricCost || 0), stitchingCost: Number(i.stitchingCost || 0) })),
     }
     const res = await action.run(() => api.post('/orders', body), 'Order created')
@@ -50,7 +53,7 @@ export default function Orders() {
     if (res.ok) { setDialog(null); refreshDetail(detail.id) }
   }
   const addPayment = async (form) => {
-    const res = await action.run(() => api.post(`/orders/${detail.id}/payments`, { amount: Number(form.get('amount')), paymentMethod: String(form.get('paymentMethod') || '').trim() || undefined }), 'Payment recorded')
+    const res = await action.run(() => api.post(`/orders/${detail.id}/payments`, { amount: Number(form.get('amount')), paymentMethod: String(form.get('paymentMethod') || '').trim() || undefined, notes: String(form.get('notes') || '').trim() || undefined }), 'Payment recorded')
     if (res.ok) { setDialog(null); refreshDetail(detail.id) }
   }
   const cancel = async () => {
@@ -85,7 +88,8 @@ export default function Orders() {
         { key: 'quantity', label: 'Qty' }, { key: 'unitPrice', label: 'Price' }, { key: 'fabricCost', label: 'Fabric cost', optional: true }, { key: 'stitchingCost', label: 'Stitching', optional: true },
       ]} />
       <div className="form-row"><Field label="Service charges"><input name="serviceCharges" type="number" min="0" step="any" /></Field><Field label="Discount"><input name="discount" type="number" min="0" step="any" /></Field></div>
-      <div className="form-row"><Field label="Paid now"><input name="paidAmount" type="number" min="0" step="any" /></Field><Field label="Payment method"><input name="paymentMethod" placeholder="Cash" /></Field></div>
+      {isOwner && <div className="form-row"><Field label="Paid now" hint="Optional. Cannot be more than the order total."><input name="paidAmount" type="number" min="0" step="any" /></Field><Field label="Payment method"><input name="paymentMethod" placeholder="Cash" /></Field></div>}
+      {!isOwner && <p className="modal-note">Payments are recorded by an owner after the order is created.</p>}
       <Field label="Notes"><input name="notes" /></Field>
     </FormModal>}
 
@@ -108,6 +112,7 @@ export default function Orders() {
           { key: 'u', header: 'Price', align: 'right', render: (i) => money(i.unitPrice) },
           { key: 'pr', header: 'Profit', align: 'right', render: (i) => money(i.profit) },
         ]} />
+        {isOwner && <PaymentHistory path={`/orders/${detail.id}/payments`} version={`${detail.paidAmount}-${detail.status}`} />}
         {action.error && <p className="form-error" role="alert">{action.error}</p>}
         <div className="modal-actions">
           <Button onClick={() => setDetail(null)}>Close</Button>
@@ -123,6 +128,7 @@ export default function Orders() {
     {dialog === 'payment' && <FormModal title="Record payment" onClose={() => setDialog(null)} onSubmit={addPayment} busy={action.busy} error={action.error} submitLabel="Save payment">
       <Field label="Amount" hint={`Balance: ${money(balanceOf(detail))}`}><input name="amount" type="number" min="0.01" max={Math.max(Number(balanceOf(detail)) || 0, 0.01)} step="any" required /></Field>
       <Field label="Payment method"><input name="paymentMethod" placeholder="Cash" /></Field>
+      <Field label="Note (optional)"><input name="notes" /></Field>
     </FormModal>}
   </>
 }

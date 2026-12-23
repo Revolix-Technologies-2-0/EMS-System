@@ -43,7 +43,7 @@ export default function Manufacturing() {
       ? <Panel title="Manufacturing runs">{runs.loading ? <Loading /> : runs.error ? <ErrorBox message={runs.error} onRetry={runs.reload} /> : <DataTable rows={asList(runs.data)} empty="No runs recorded" onRowClick={open} columns={[
           { key: 'p', header: 'Finished product', render: (r) => <strong>{first(r.finishedProduct?.name, '—')}</strong> },
           { key: 'q', header: 'Output', align: 'right', render: (r) => `${num(r.outputQuantity)} ${label(r.outputUnit)}` },
-          { key: 'c', header: 'Material cost', align: 'right', render: (r) => (r.costingComplete ? money(r.totalMaterialCost) : <span title="Some material costs are unknown">Incomplete</span>) },
+          { key: 'c', header: 'Material cost', align: 'right', render: (r) => (r.costingComplete ? money(r.totalMaterialCost) : <span title="No purchase line is linked to this material, so its cost can’t be worked out">Cost not linked</span>) },
           { key: 'a', header: 'By', render: (r) => first(r.actor?.name, '—') },
           { key: 'd', header: 'When', render: (r) => dateTime(r.createdAt) },
         ]} />}</Panel>
@@ -63,14 +63,14 @@ export default function Manufacturing() {
         <dl className="detail-list">
           <div><dt>Finished product</dt><dd>{first(detail.finishedProduct?.name, '—')}</dd></div>
           <div><dt>Output</dt><dd>{num(detail.outputQuantity)} {label(detail.outputUnit)}</dd></div>
-          <div><dt>Total material cost</dt><dd>{detail.costingComplete ? money(detail.totalMaterialCost) : `Incomplete (known ${money(detail.knownMaterialCostSubtotal)})`}</dd></div>
+          <div><dt>Total material cost</dt><dd>{detail.costingComplete ? money(detail.totalMaterialCost) : detail.knownMaterialCostSubtotal != null ? `Cost not linked (known ${money(detail.knownMaterialCostSubtotal)})` : 'Cost not linked'}</dd></div>
           <div><dt>Cost per unit</dt><dd>{detail.costingComplete ? money(detail.perUnitMaterialCost) : '—'}</dd></div>
         </dl>
         <h3 className="sub-heading">Materials</h3>
         <DataTable rows={asList(detail.materials)} empty="No materials" columns={[
           { key: 'p', header: 'Material', render: (m) => first(m.product?.name, '—') },
           { key: 'q', header: 'Used', align: 'right', render: (m) => `${num(first(m.consumedQuantity, m.enteredQuantity))} ${label(m.unit)}` },
-          { key: 'c', header: 'Cost', align: 'right', render: (m) => (m.materialCost == null ? 'Unknown' : money(m.materialCost)) },
+          { key: 'c', header: 'Cost', align: 'right', render: (m) => (m.materialCost == null ? 'Cost not linked' : money(m.materialCost)) },
         ]} />
         <div className="modal-actions"><Button onClick={() => setDetail(null)}>Close</Button></div>
       </>}

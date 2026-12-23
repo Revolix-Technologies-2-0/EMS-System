@@ -4,6 +4,7 @@ import useResource from '../hooks/useResource'
 import useAction from '../hooks/useAction'
 import { asList, asPage, qs, unwrap } from '../utils/api'
 import { Button, DataTable, ErrorBox, Field, FormModal, LineItems, Loading, Modal, PageHeader, Pager, Panel, Pill } from '../components/ui'
+import PaymentHistory from '../components/PaymentHistory'
 import { date, first, label, money, num, subtract } from '../utils/format'
 
 const BLANK = { productId: '', productName: '', quantity: '1', unitPrice: '' }
@@ -27,10 +28,11 @@ export default function Invoices() {
   const create = async (form) => {
     const str = (k) => String(form.get(k) || '').trim() || undefined
     const body = {
-      customerName: str('customerName'), customerPhone: str('customerPhone'), customerAddress: str('customerAddress'), paymentMethod: str('paymentMethod'), notes: str('notes'),
+      customerName: str('customerName'), customerPhone: str('customerPhone'), customerAddress: str('customerAddress'), notes: str('notes'),
+      // Only an owner records money received from a customer; a worker's invoice never carries a payment.
+      ...(isOwner ? { paymentMethod: str('paymentMethod'), paidAmount: form.get('paidAmount') ? Number(form.get('paidAmount')) : undefined } : {}),
       serviceCharges: form.get('serviceCharges') ? Number(form.get('serviceCharges')) : undefined,
       discount: form.get('discount') ? Number(form.get('discount')) : undefined,
-      paidAmount: form.get('paidAmount') ? Number(form.get('paidAmount')) : undefined,
       items: items.map((i) => ({ productId: i.productId, productName: i.productName || undefined, quantity: Number(i.quantity), unitPrice: Number(i.unitPrice) })),
     }
     const res = await action.run(() => api.post('/invoices', body), 'Invoice created')
@@ -39,7 +41,7 @@ export default function Invoices() {
   const load = async (id) => { try { setDetail(unwrap(await api.get(`/invoices/${id}`))) } catch { setDetail(null) } reload() }
   const open = async (inv) => { setDetail({ ...inv, loading: true }); await load(inv.id) }
   const pay = async (form) => {
-    const res = await action.run(() => api.patch(`/invoices/${detail.id}/payment`, { amount: Number(form.get('amount')), paymentMethod: String(form.get('paymentMethod') || '').trim() || undefined }), 'Payment recorded')
+    const res = await action.run(() => api.patch(`/invoices/${detail.id}/payment`, { amount: Number(form.get('amount')), paymentMethod: String(form.get('paymentMethod') || '').trim() || undefined, notes: String(form.get('notes') || '').trim() || undefined }), 'Payment recorded')
     if (res.ok) { setPaying(false); load(detail.id) }
   }
   const cancel = async () => {
@@ -71,8 +73,9 @@ export default function Invoices() {
         { key: 'quantity', label: 'Qty' }, { key: 'unitPrice', label: 'Price' },
       ]} />
       <Field label="Customer address"><input name="customerAddress" /></Field>
-      <div className="form-row"><Field label="Payment method"><input name="paymentMethod" placeholder="Cash" /></Field><Field label="Service charges"><input name="serviceCharges" type="number" min="0" step="0.01" /></Field></div>
-      <div className="form-row"><Field label="Discount"><input name="discount" type="number" min="0" step="any" /></Field><Field label="Paid now"><input name="paidAmount" type="number" min="0" step="any" /></Field></div>
+      <div className="form-row">{isOwner && <Field label="Payment method"><input name="paymentMethod" placeholder="Cash" /></Field>}<Field label="Service charges"><input name="serviceCharges" type="number" min="0" step="0.01" /></Field></div>
+      <div className="form-row"><Field label="Discount"><input name="discount" type="number" min="0" step="any" /></Field>{isOwner && <Field label="Paid now" hint="Optional. Cannot be more than the total."><input name="paidAmount" type="number" min="0" step="any" /></Field>}</div>
+      {!isOwner && <p className="modal-note">Payments are recorded by an owner after the invoice is created.</p>}
       <Field label="Notes"><input name="notes" /></Field>
     </FormModal>}
 
@@ -90,6 +93,7 @@ export default function Invoices() {
           { key: 'u', header: 'Price', align: 'right', render: (i) => money(i.unitPrice) },
           { key: 't', header: 'Line total', align: 'right', render: (i) => money(i.totalPrice) },
         ]} />
+        {isOwner && <PaymentHistory path={`/invoices/${detail.id}/payments`} version={`${detail.paidAmount}-${detail.status}`} />}
         {action.error && <p className="form-error" role="alert">{action.error}</p>}
         <div className="modal-actions">
           <Button onClick={() => setDetail(null)}>Close</Button>
@@ -103,6 +107,7 @@ export default function Invoices() {
     {paying && <FormModal title="Record payment" onClose={() => setPaying(false)} onSubmit={pay} busy={action.busy} error={action.error} submitLabel="Save payment">
       <Field label="Amount" hint={`Balance: ${money(balanceOf(detail))}`}><input name="amount" type="number" min="0.01" max={Math.max(Number(balanceOf(detail)) || 0, 0.01)} step="0.01" required /></Field>
       <Field label="Payment method"><input name="paymentMethod" placeholder="Cash" /></Field>
+      <Field label="Note (optional)"><input name="notes" /></Field>
     </FormModal>}
   </>
 }

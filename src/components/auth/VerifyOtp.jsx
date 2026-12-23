@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react'
 import AuthLayout from './AuthLayout'
 
-export default function VerifyOtp({ email, onVerify, onResend, busy, error, onBack }) {
+export default function VerifyOtp({ email, onVerify, onResend, busy, error, onBack, backLabel = 'Back to sign up', initialWait = 60 }) {
   const [otp, setOtp] = useState('')
-  const [wait, setWait] = useState(30)
+  const [wait, setWait] = useState(initialWait)
   useEffect(() => {
     if (wait <= 0) return undefined
     const t = window.setTimeout(() => setWait((w) => w - 1), 1000)
     return () => window.clearTimeout(t)
   }, [wait])
   const submit = (event) => { event.preventDefault(); onVerify(otp) }
-  const resend = async () => { setWait(30); setOtp(''); await onResend() }
+  const resend = async () => { setWait(60); setOtp(''); await onResend() }
   return <AuthLayout title="Verify your email" subtitle={<>Enter the 6-digit code sent to <strong>{email}</strong>.</>}
-    footer={<button type="button" className="auth-link" onClick={onBack}>Back to sign up</button>}>
+    footer={<button type="button" className="auth-link" onClick={onBack}>{backLabel}</button>}>
     {error && <p role="alert" className="auth-error">{error}</p>}
     <form onSubmit={submit} className="auth-form">
       <div className="auth-field"><label htmlFor="otp">Verification code</label>

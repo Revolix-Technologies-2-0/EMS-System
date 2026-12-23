@@ -3,80 +3,60 @@ import './styles/app.css'
 import AppShell from './components/layout/AppShell'
 import { AppProvider, roleOf } from './context/AppContext'
 import AuthFlow from './components/auth/AuthFlow'
-import { authApi, getApiErrorMessage } from './utils/api'
+import { authApi, unwrap } from './utils/api'
+import { clearSession, getRefreshToken, getToken, getUser, setUser, startSession, subscribe } from './utils/session'
 
-const TOKEN_KEY = 'ems.auth.token'
 const SUPPORTED_ROLES = ['OWNER', 'WORKER']
-const userRole = (user) => String(user?.role || user?.userType || '').toLowerCase()
-const normalizeUser = (payload) => payload?.user || payload?.data?.user || payload?.data || payload
+const normalizeUser = (payload) => { const data = unwrap(payload); return data?.user || data }
+const stored = () => { const token = getToken(); const user = getUser(); return token && user ? { user } : null }
+
 export default function App() {
-  const [session, setSession] = useState(() => {
-    const token = sessionStorage.getItem(TOKEN_KEY)
-    const storedUser = sessionStorage.getItem('ems.auth.user')
-    if (!token || !storedUser) return null
-    try { return { token, user: JSON.parse(storedUser) } } catch { return null }
-  })
-  const [loading, setLoading] = useState(true)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState('')
-  const clearSession = useCallback(() => {
-    sessionStorage.removeItem(TOKEN_KEY)
-    sessionStorage.removeItem('ems.auth.user')
-    setSession(null); setError('')
-  }, [])
+  const [session, setSession] = useState(stored)
+  // While a stored session is being verified with GET /auth/me we show a loading state, never the login page.
+  const [checking, setChecking] = useState(() => Boolean(stored()))
+  const [notice, setNotice] = useState('')
+
+  // Keep React in step with the session store: refreshes, logout in another tab, and "refresh token failed".
+  useEffect(() => subscribe((event) => {
+    if (event.type === 'expired') { setSession(null); setNotice(event.message); return }
+    if (event.type === 'cleared') { setSession(null); return }
+    const next = stored()
+    setSession((prev) => (!next ? null : prev && JSON.stringify(prev.user) === JSON.stringify(next.user) ? prev : next))
+  }), [])
+
+  // App start: GET /auth/me. 200 restores the session; 401 runs the refresh flow inside apiRequest; only a failed refresh signs out.
   useEffect(() => {
+    if (!getToken() || !getUser()) { setChecking(false); return undefined }
     let active = true
-    const token = sessionStorage.getItem(TOKEN_KEY)
-    if (!token || !sessionStorage.getItem('ems.auth.user')) {
-      sessionStorage.removeItem(TOKEN_KEY)
-      sessionStorage.removeItem('ems.auth.user')
-    }
-    setLoading(false)
-    // Validate the stored session with GET /auth/me and refresh the user. Only a 401 signs out; network errors keep the session.
-    if (token && sessionStorage.getItem('ems.auth.user')) {
-      authApi.me(token).then((payload) => {
-        if (!active) return
+    authApi.me()
+      .then((payload) => {
         const fresh = normalizeUser(payload)
-        if (!fresh || !userRole(fresh)) return
-        setSession((s) => {
-          if (!s) return s
-          const user = { ...s.user, ...fresh }
-          sessionStorage.setItem('ems.auth.user', JSON.stringify(user))
-          return { ...s, user }
-        })
-      }).catch((err) => { if (active && err?.status === 401) clearSession() })
-    }
+        if (active && fresh && roleOf(fresh)) setUser({ ...getUser(), ...fresh })
+      })
+      .catch(() => { /* network / 5xx: keep the session; a dead refresh token already emitted "expired" */ })
+      .finally(() => { if (active) setChecking(false) })
     return () => { active = false }
-  }, [clearSession])
+  }, [])
 
-  const handleLogin = async (email, password) => {
-    setSubmitting(true); setError('')
-    try {
-      const payload = await authApi.login(email, password)
-      const user = normalizeUser(payload)
-      const token = payload?.token || payload?.accessToken || payload?.data?.token || payload?.data?.accessToken
-      if (!user || !userRole(user)) throw new Error('Login response must include a user with a role.')
-      if (!token) throw new Error('Login response must include a token.')
-      sessionStorage.setItem(TOKEN_KEY, token)
-      sessionStorage.setItem('ems.auth.user', JSON.stringify(user))
-      setSession({ token, user })
-    } catch (err) {
-      setSession(null)
-      sessionStorage.removeItem(TOKEN_KEY)
-      sessionStorage.removeItem('ems.auth.user')
-      setError(getApiErrorMessage(err))
-    } finally { setSubmitting(false) }
-  }
+  const onSession = useCallback((payload) => {
+    const data = unwrap(payload) || {}
+    const user = data.user || normalizeUser(payload)
+    const token = data.token || data.accessToken
+    if (!user || !roleOf(user)) throw new Error('Login response must include a user with a role.')
+    if (!token) throw new Error('Login response must include a token.')
+    setNotice('')
+    startSession({ token, refreshToken: data.refreshToken, expiresIn: data.expiresIn, user })
+  }, [])
 
-  // Manual log out: tell the server (POST /auth/logout), then always clear locally even if the call fails.
+  // Log out of THIS device: POST /auth/logout with { refreshToken }, then clear storage even if the call fails.
   const logout = useCallback(async () => {
-    const token = sessionStorage.getItem(TOKEN_KEY)
-    try { if (token) await authApi.logout(token) } catch { /* token may already be invalid */ }
+    const refreshToken = getRefreshToken()
+    try { await authApi.logout(refreshToken) } catch { /* token may already be invalid */ }
     clearSession()
-  }, [clearSession])
+  }, [])
 
-  if (loading) return <main className="grid min-h-screen place-items-center bg-[#1c1c1c] text-white">Loading…</main>
-  if (!session) return <AuthFlow onLogin={handleLogin} loading={submitting} error={error} />
-  if (!SUPPORTED_ROLES.includes(roleOf(session.user))) return <AuthFlow onLogin={handleLogin} loading={submitting} error={`Your account role (${roleOf(session.user) || 'none'}) is not supported. Expected OWNER or WORKER.`} />
-  return <AppProvider session={session} onLogout={logout} onSessionExpired={clearSession}><AppShell /></AppProvider>
+  if (checking) return <main className="grid min-h-screen place-items-center bg-[#1c1c1c] text-white">Loading…</main>
+  if (!session) return <AuthFlow onSession={onSession} sessionNotice={notice} />
+  if (!SUPPORTED_ROLES.includes(roleOf(session.user))) return <AuthFlow onSession={onSession} sessionNotice={`Your account role (${roleOf(session.user) || 'none'}) is not supported. Expected OWNER or WORKER.`} />
+  return <AppProvider session={session} onLogout={logout}><AppShell /></AppProvider>
 }
