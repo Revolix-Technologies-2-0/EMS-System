@@ -2,6 +2,20 @@ import { useEffect, useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { NAV } from '../../pages/routes'
 import { ShopifyMark } from '../auth/AuthLayout'
+import { isOnline, subscribeConnection } from '../../utils/api'
+
+function ConnectionBanner() {
+  const [online, setOnline] = useState(() => isOnline() && navigator.onLine !== false)
+  useEffect(() => {
+    const up = () => setOnline(true)
+    const down = () => setOnline(false)
+    window.addEventListener('online', up); window.addEventListener('offline', down)
+    const off = subscribeConnection(setOnline)
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); off() }
+  }, [])
+  if (online) return null
+  return <div className="connection-banner" role="alert">Cannot reach the server. Check your internet connection. The data shown may be out of date.</div>
+}
 
 const currentPath = () => (window.location.hash.replace(/^#\/?/, '').split('?')[0] || 'dashboard')
 
@@ -45,7 +59,7 @@ export default function AppShell() {
         <div className="sidebar-bottom"><p className="signed-in">Signed in as<br /><strong>{name}</strong>{company && <><br /><span className="signed-in-company">{company}</span></>}</p></div>
       </aside>
       {navOpen && <button type="button" className="nav-backdrop" aria-label="Close navigation" onClick={() => setNavOpen(false)} />}
-      <main id="main" className="main-content" tabIndex={-1}><Page /></main>
+      <main id="main" className="main-content" tabIndex={-1}><ConnectionBanner /><Page /></main>
     </div>
   </div>
 }

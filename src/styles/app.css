@@ -263,3 +263,5 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .company-chip { max-width: 180px; margin-left: 4px; padding: 3px 9px; overflow: hidden; border-radius: 99px; color: #fff; background: #0003; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .signed-in-company { color: #5d6a63; font-size: 12px; }
 @media (max-width: 760px) { .company-chip { display: none; } }
+
+.connection-banner { margin: 0 0 16px; padding: 10px 14px; border: 1px solid #f5c26b; border-radius: 8px; background: #fff7e6; color: #7a4b00; font-size: 14px; font-weight: 600; }

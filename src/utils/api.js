@@ -13,6 +13,13 @@ export class ApiError extends Error {
 
 const parse = async (response) => (response.status === 204 ? null : response.json().catch(() => null))
 
+// Connection state: flips to offline when fetch itself fails (no network / server unreachable), back online on any response.
+let online = true
+const connListeners = new Set()
+const setOnline = (value) => { if (online !== value) { online = value; connListeners.forEach((fn) => fn(value)) } }
+export const isOnline = () => online
+export const subscribeConnection = (fn) => { connListeners.add(fn); return () => connListeners.delete(fn) }
+
 async function send(path, { token, ...options }) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
@@ -22,7 +29,8 @@ async function send(path, { token, ...options }) {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
-  })
+  }).catch((error) => { setOnline(false); throw error })
+  setOnline(true)
   return { response, payload: await parse(response) }
 }
 const toError = ({ response, payload }) => new ApiError(payload?.message || payload?.error || `Request failed (${response.status})`, response.status, payload?.errorCode)
