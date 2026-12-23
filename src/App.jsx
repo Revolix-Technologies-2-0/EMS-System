@@ -3,7 +3,7 @@ import './styles/app.css'
 import AppShell from './components/layout/AppShell'
 import { AppProvider, roleOf } from './context/AppContext'
 import AuthFlow from './components/auth/AuthFlow'
-import { authApi, unwrap } from './utils/api'
+import { authApi, refreshSession, unwrap } from './utils/api'
 import { clearSession, getRefreshToken, getToken, getUser, setUser, startSession, subscribe } from './utils/session'
 
 const SUPPORTED_ROLES = ['OWNER', 'WORKER']
@@ -50,8 +50,13 @@ export default function App() {
 
   // Log out of THIS device: POST /auth/logout with { refreshToken }, then clear storage even if the call fails.
   const logout = useCallback(async () => {
-    const refreshToken = getRefreshToken()
-    try { await authApi.logout(refreshToken) } catch { /* token may already be invalid */ }
+    try {
+      try { await authApi.logout(getRefreshToken()) } catch (e) {
+        // Access token had just expired: get a fresh one, then revoke the new refresh token on the server.
+        if (e?.status !== 401) throw e
+        await refreshSession(); await authApi.logout(getRefreshToken())
+      }
+    } catch { /* offline or already invalid: never block the user from logging out */ }
     clearSession()
   }, [])
 
