@@ -1,6 +1,6 @@
 export const money = (value) => {
   const n = Number(value)
-  return Number.isFinite(n) ? `Rs ${n.toLocaleString('en-PK', { maximumFractionDigits: 2 })}` : '—'
+  return Number.isFinite(n) ? `Rs ${n.toLocaleString('en-PK', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}` : '—'
 }
 export const num = (value) => {
   const n = Number(value)
@@ -19,9 +19,9 @@ export const dateTime = (value) => {
 export const label = (value) => String(value ?? '').replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) || '—'
 export const first = (...values) => values.find((v) => v !== undefined && v !== null && v !== '')
 
-// Product.stock is [{ bucket, quantity }]; returns { BUYING, WAREHOUSE, SHOPIFY_LISTED } as numbers.
+// Product.stock is [{ bucket, quantity }]; returns { STOCK, SHOPIFY_LISTED } as numbers.
 export const stockByBucket = (product) => {
-  const out = { BUYING: 0, WAREHOUSE: 0, SHOPIFY_LISTED: 0 }
+  const out = { STOCK: 0, SHOPIFY_LISTED: 0 }
   for (const s of product?.stock || []) out[s.bucket] = (out[s.bucket] || 0) + Number(s.quantity || 0)
   return out
 }

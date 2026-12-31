@@ -24,10 +24,9 @@ export default function Dashboard() {
     {error && <ErrorBox message={error} onRetry={reload} />}
     {!loading && !error && <>
       <section className="stat-grid" aria-label="Key figures">
-        <Stat title="Total tracked stock" value={num(stock.overallTracked)} hint="Warehouse + Shopify listed" />
-        <Stat title="Warehouse stock" value={num(stock.warehouse)} />
+        <Stat title="Total tracked stock" value={num(stock.overallTracked)} hint="Stock + Shopify listed" />
+        <Stat title="In stock" value={num(stock.stock)} />
         <Stat title="Shopify listed" value={num(stock.shopifyListed)} />
-        <Stat title="Buying (not received)" value={num(stock.buying)} />
         <Stat title="Purchases this period" value={money(d.periodPurchases?.value)} hint={`${num(d.periodPurchases?.count)} purchases`} />
         <Stat title="Owed to vendors" value={money(d.vendorPayables?.total)} />
         <Stat title="Shopify orders" value={num(orders.shopify?.total)} hint={`${num(orders.shopify?.unfulfilled)} unfulfilled`} />

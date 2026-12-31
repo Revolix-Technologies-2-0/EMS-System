@@ -6,7 +6,7 @@ import Inventory from './Inventory'
 import Manufacturing from './Manufacturing'
 import Orders from './Orders'
 import Invoices from './Invoices'
-import Shopify from './Shopify'
+import Reconcile from './Reconcile'
 import Workers from './Workers'
 import Account from './Account'
 
@@ -20,7 +20,7 @@ export const NAV = [
   { path: 'purchases', title: 'Purchases', component: Purchases, icon: <><path d="M5 8h14l1 13H4L5 8Z" /><path d="M9 8a3 3 0 0 1 6 0" /></> },
   { path: 'vendors', title: 'Vendors', component: Vendors, icon: <><circle cx="9" cy="8" r="3" /><path d="M3 20a6 6 0 0 1 12 0M17 11a3 3 0 1 0 0-6M18 14a5 5 0 0 1 3 4v2" /></> },
   { path: 'manufacturing', title: 'Manufacturing', component: Manufacturing, icon: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></> },
-  { path: 'shopify', title: 'Shopify sync', component: Shopify, ownerOnly: true, icon: <><path d="M4 12a8 8 0 0 1 14-5l2-2v6h-6l2-2a5 5 0 0 0-9 2M20 12a8 8 0 0 1-14 5l-2 2v-6h6l-2 2a5 5 0 0 0 9-2" /></> },
+  { path: 'reconcile', title: 'Reconcile', component: Reconcile, ownerOnly: true, icon: <><path d="M4 12a8 8 0 0 1 14-5l2-2v6h-6l2-2a5 5 0 0 0-9 2M20 12a8 8 0 0 1-14 5l-2 2v-6h6l-2 2a5 5 0 0 0 9-2" /></> },
   { path: 'workers', title: 'Workers', component: Workers, ownerOnly: true, icon: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0M19 4v6M16 7h6" /></> },
   { path: 'account', title: 'Account', component: Account, icon: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></> },
 ]

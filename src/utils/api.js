@@ -88,6 +88,31 @@ export async function apiRequest(path, { auth = false, noRefresh = false, ...opt
   return result.payload
 }
 
+// Downloads a file (e.g. CSV) from an authenticated endpoint. Same 401 -> refresh once -> retry flow as apiRequest.
+export async function downloadFile(path, filename) {
+  const fetchOnce = (token) => fetch(`${API_BASE_URL}${path}`, { headers: { Authorization: `Bearer ${token}` } }).catch((error) => { setOnline(false); throw error })
+  const used = getToken()
+  let response = await fetchOnce(used)
+  if (response.status === 401) {
+    const current = getToken()
+    if (!(current && current !== used)) await refreshSession()
+    response = await fetchOnce(getToken())
+  }
+  setOnline(true)
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null)
+    throw new ApiError(payload?.message || `Download failed (${response.status})`, response.status, payload?.errorCode)
+  }
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
 export const authApi = {
   login: (email, password, role) => apiRequest('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, role }) }),
   signup: (data) => apiRequest('/auth/signup', { method: 'POST', body: JSON.stringify(data) }),

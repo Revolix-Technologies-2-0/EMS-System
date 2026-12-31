@@ -2,64 +2,86 @@ import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import useResource from '../hooks/useResource'
 import useAction from '../hooks/useAction'
-import { asList } from '../utils/api'
-import { Button, DataTable, ErrorBox, Field, FormModal, Loading, PageHeader, Panel } from '../components/ui'
+import { asList, downloadFile, getApiErrorMessage, qs, unwrap } from '../utils/api'
+import { Button, DataTable, ErrorBox, Field, FormModal, Loading, PageHeader, Pager, Panel } from '../components/ui'
 import { dateTime, first, label, num } from '../utils/format'
 
-const BUCKETS = ['WAREHOUSE', 'BUYING'] // the backend only accepts these for manual adjustments
+// Same reasons Shopify offers when adjusting inventory (the backend rejects anything else).
+const REASONS = ['Correction', 'Count', 'Received', 'Return restock', 'Damaged', 'Promotion or donation', 'Theft or loss']
+
+const EMPTY_FILTERS = { from: '', to: '' }
+// Dates are picked in the browser's local time; the backend gets exact instants (start / end of the local day).
+// A date counts only when it is complete (yyyy-mm-dd) and a sensible year; half-typed values are ignored, never sent.
+const validDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number(d.slice(0, 4)) >= 1970 && Number(d.slice(0, 4)) <= 2100 && !Number.isNaN(new Date(`${d}T00:00:00`).getTime())
+const showDay = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const rangeText = (from, to) => (validDay(from) && validDay(to) ? `from ${showDay(from)} to ${showDay(to)}` : validDay(from) ? `from ${showDay(from)} onwards` : validDay(to) ? `up to ${showDay(to)}` : '')
+const startOfDay = (d) => (validDay(d) ? new Date(`${d}T00:00:00`).toISOString() : '')
+const endOfDay = (d) => (validDay(d) ? new Date(`${d}T23:59:59.999`).toISOString() : '')
 
 export default function Inventory() {
-  const { api, isOwner } = useApp()
-  const [limit, setLimit] = useState(25)
-  const moves = useResource(`/inventory/movements?limit=${limit}`)
+  const { api, isOwner, notify } = useApp()
+  const [pageSize, setPageSize] = useState(50)
+  const [page, setPage] = useState(1)
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const [exporting, setExporting] = useState(false)
+  const filterQuery = { from: startOfDay(filters.from), to: endOfDay(filters.to) }
+  const backwards = validDay(filters.from) && validDay(filters.to) && filters.from > filters.to
+  const moves = useResource(backwards ? null : `/inventory/movements/history${qs({ ...filterQuery, page, pageSize })}`)
+  const history = unwrap(moves.data) || {}
+  const changeFilter = (key, value) => { setFilters((f) => ({ ...f, [key]: value })); setPage(1) }
+  const filtered = Boolean(filterQuery.from || filterQuery.to)
+  const range = rangeText(filters.from, filters.to)
+  const hasInput = Object.values(filters).some(Boolean)
+  const exportCsv = async () => {
+    setExporting(true)
+    try { await downloadFile(`/inventory/movements/export${qs(filterQuery)}`, 'inventory-movements.csv') } catch (err) { notify(getApiErrorMessage(err), 'error') } finally { setExporting(false) }
+  }
   const products = asList(useResource('/products').data)
-  const [dialog, setDialog] = useState(null) // 'transfer' | 'adjust'
+  const [dialog, setDialog] = useState(false)
   const [productId, setProductId] = useState('')
   const action = useAction()
-  const open = (kind) => { action.clearError(); setProductId(''); setDialog(kind) }
-  const pool = dialog === 'transfer' ? products.filter((p) => p.classification === 'FINISHED_GOOD') : products.filter((p) => p.classification !== 'UNRESOLVED')
+  const open = () => { action.clearError(); setProductId(''); setDialog(true) }
   const chosen = products.find((p) => p.id === productId)
-  const needsSetup = dialog === 'transfer' && chosen && !chosen.isSellingConfigured
+  const pool = products.filter((p) => p.classification !== 'UNRESOLVED')
 
   const submit = async (form) => {
-    const res = dialog === 'transfer'
-      ? await action.run(() => api.post('/inventory/transfers/buying-to-warehouse', {
-          productId, quantity: String(form.get('quantity')),
-          ...(needsSetup ? { configureForSelling: true, sku: String(form.get('sku')).trim(), sellingPrice: Number(form.get('sellingPrice')) } : {}),
-        }), 'Stock moved to warehouse')
-      : await action.run(() => api.post('/inventory/adjustments', { productId, bucket: form.get('bucket'), quantityChange: Number(form.get('quantityChange')), reason: String(form.get('reason')).trim(), reference: String(form.get('reference') || '').trim() || undefined }), 'Stock adjusted')
-    if (res.ok) { setDialog(null); moves.reload() }
+    const res = await action.run(() => api.post('/inventory/adjustments', {
+      productId,
+      quantityChange: Number(form.get('quantityChange')),
+      reason: String(form.get('reason')),
+      reference: String(form.get('reference') || '').trim() || undefined,
+    }), 'Stock updated')
+    if (res.ok) { setDialog(false); moves.reload() }
   }
 
   return <>
-    <PageHeader title="Inventory" description="Stock movement across buying, warehouse and Shopify-listed buckets." actions={isOwner && <><Button onClick={() => open('transfer')}>Move to warehouse</Button><Button variant="primary" onClick={() => open('adjust')}>Adjust stock</Button></>} />
-    <Panel title="Recent movements" toolbar={<label className="inline-field">Show<select value={limit} onChange={(e) => setLimit(Number(e.target.value))}>{[25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}>
-      {moves.loading ? <Loading /> : moves.error ? <ErrorBox message={moves.error} onRetry={moves.reload} /> : <DataTable rows={asList(moves.data)} empty="No stock movement yet" columns={[
+    <PageHeader title="Inventory" description="Stock added, used and sold, plus Shopify-listed sync updates." actions={isOwner && <Button variant="primary" onClick={open}>Add stock</Button>} />
+    <Panel title="Stock movements" toolbar={<div className="movement-filters">
+      <label className="inline-field">From<input type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => changeFilter('from', e.target.value)} /></label>
+      <label className="inline-field">To<input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => changeFilter('to', e.target.value)} /></label>
+      <label className="inline-field">Show<select value={pageSize} onChange={(e) => { setPageSize(e.target.value === 'all' ? 'all' : Number(e.target.value)); setPage(1) }}>{[25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}<option value="all">All</option></select></label>
+      {hasInput && <Button onClick={() => { setFilters(EMPTY_FILTERS); setPage(1) }}>Clear filters</Button>}
+      <Button onClick={exportCsv} disabled={exporting || backwards}>{exporting ? 'Preparing…' : 'Export CSV'}</Button>
+    </div>}>
+      {backwards ? <p className="movement-count">The From date is after the To date. Pick a From date that is on or before the To date.</p> : moves.loading ? <Loading /> : moves.error ? <ErrorBox message={moves.error} onRetry={moves.reload} /> : <DataTable rows={asList(history.items)} empty={filtered ? `No movements ${range}` : 'No stock movement yet'} columns={[
         { key: 'd', header: 'When', render: (m) => dateTime(m.createdAt) },
         { key: 'p', header: 'Product', render: (m) => first(m.product?.name, m.productId) },
         { key: 't', header: 'Type', render: (m) => label(m.type) },
-        { key: 'b', header: 'Bucket', render: (m) => label(m.bucket) },
+        { key: 'b', header: 'Stock type', render: (m) => label(m.bucket) },
         { key: 'q', header: 'Change', align: 'right', render: (m) => { const q = Number(m.quantityChange || 0); return <span className={q < 0 ? 'inventory-zero' : ''}>{q > 0 ? '+' : ''}{num(q)}</span> } },
-        { key: 'r', header: 'Reason', render: (m) => first(m.reason, m.reference, '—') },
+        { key: 'r', header: 'Reason', render: (m) => first(m.reason, '—') },
+        { key: 'ref', header: 'Reference', render: (m) => first(m.reference, '—') },
         { key: 'a', header: 'By', render: (m) => first(m.actor?.name, '—') },
       ]} />}
+      {!moves.loading && !moves.error && history.total > 0 && <p className="movement-count">{pageSize === 'all' ? `Showing all ${num(history.total)} movements` : `Showing ${(history.page - 1) * history.pageSize + 1}–${(history.page - 1) * history.pageSize + asList(history.items).length} of ${num(history.total)} movements`}{filtered ? ` — ${range}` : ' — all time'}</p>}
+      <Pager page={history.page || 1} pages={history.totalPages} onPage={setPage} />
     </Panel>
-    {dialog && <FormModal title={dialog === 'transfer' ? 'Move stock to warehouse' : 'Adjust stock'} onClose={() => setDialog(null)} onSubmit={submit} busy={action.busy} error={action.error}>
-      <Field label="Product" hint={dialog === 'transfer' ? 'Finished goods only.' : undefined}><select required value={productId} onChange={(e) => setProductId(e.target.value)}><option value="" disabled>Select product</option>{pool.map((p) => <option key={p.id} value={p.id}>{p.name}{p.sku ? ` (${p.sku})` : ''}</option>)}</select></Field>
-      {dialog === 'transfer'
-        ? <>
-          <Field label="Quantity" hint="Moves stock from Buying to Warehouse. Finished goods made in Manufacturing are already in Warehouse."><input name="quantity" type="number" min="0.000001" step="any" required /></Field>
-          {needsSetup && <>
-            <p className="modal-note">This product isn’t set up for selling yet. Add a SKU and price to list it.</p>
-            <div className="form-row"><Field label="SKU"><input name="sku" required /></Field><Field label="Selling price"><input name="sellingPrice" type="number" min="0" step="0.01" required /></Field></div>
-          </>}
-        </>
-        : <>
-          <div className="form-row"><Field label="Bucket"><select name="bucket" defaultValue="WAREHOUSE">{BUCKETS.map((b) => <option key={b} value={b}>{label(b)}</option>)}</select></Field>
-            <Field label="Change" hint="Use a minus sign to remove stock."><input name="quantityChange" type="number" step="any" required /></Field></div>
-          <Field label="Reason"><input name="reason" required placeholder="e.g. Cycle count" /></Field>
-          <Field label="Reference (optional)"><input name="reference" /></Field>
-        </>}
+    {dialog && <FormModal title="Add stock" onClose={() => setDialog(false)} onSubmit={submit} busy={action.busy} error={action.error}>
+      <Field label="Product"><select required value={productId} onChange={(e) => setProductId(e.target.value)}><option value="" disabled>Select product</option>{pool.map((p) => <option key={p.id} value={p.id}>{p.name}{p.sku ? ` (${p.sku})` : ''}</option>)}</select></Field>
+      <Field label="Adjust by" hint={`Use a plus number to add stock and a minus sign to remove it.${chosen ? ` Unit: ${label(chosen.unit)}.` : ''}`}><input name="quantityChange" type="number" step="any" required /></Field>
+      <Field label="Reason"><select name="reason" defaultValue="Received">{REASONS.map((r) => <option key={r} value={r}>{r}</option>)}</select></Field>
+      <Field label="Reference document (optional)" hint="For example a purchase order or invoice number."><input name="reference" maxLength={255} /></Field>
+      <p className="modal-note">Who made the change and when is saved automatically in recent movements.</p>
     </FormModal>}
   </>
 }

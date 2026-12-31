@@ -3,11 +3,11 @@ import { useApp } from '../context/AppContext'
 import useResource from '../hooks/useResource'
 import useAction from '../hooks/useAction'
 import { asList, asPage, qs, unwrap } from '../utils/api'
-import { Button, DataTable, ErrorBox, Field, FormModal, LineItems, Loading, Modal, PageHeader, Pager, Panel, Pill } from '../components/ui'
+import { Button, DataTable, ErrorBox, Field, FormModal, Loading, Modal, PageHeader, Pager, Panel, Pill } from '../components/ui'
 import PaymentHistory from '../components/PaymentHistory'
+import OrderInvoiceForm from '../components/OrderInvoiceForm'
 import { date, first, label, money, num, subtract } from '../utils/format'
 
-const BLANK = { productId: '', productName: '', quantity: '1', unitPrice: '' }
 const STATUSES = ['PAID', 'PARTIAL', 'UNPAID', 'CANCELLED']
 const totalOf = (i) => i.totalAmount
 const balanceOf = (i) => subtract(i.totalAmount, i.paidAmount)
@@ -17,26 +17,17 @@ export default function Invoices() {
   const [filters, setFilters] = useState({ search: '', status: '', page: 1 })
   const { data, loading, error, reload } = useResource(`/invoices${qs({ search: filters.search, status: filters.status, page: filters.page, pageSize: 20 })}`)
   const { list, pagination } = asPage(data)
-  const products = asList(useResource('/products/selling').data)
   const [creating, setCreating] = useState(false)
-  const [items, setItems] = useState([{ ...BLANK }])
+  const [picked, setPicked] = useState(null)
   const [detail, setDetail] = useState(null)
   const [paying, setPaying] = useState(false)
   const action = useAction()
   const set = (patch) => setFilters((f) => ({ ...f, page: 1, ...patch }))
 
-  const create = async (form) => {
-    const str = (k) => String(form.get(k) || '').trim() || undefined
-    const body = {
-      customerName: str('customerName'), customerPhone: str('customerPhone'), customerAddress: str('customerAddress'), notes: str('notes'),
-      // Only an owner records money received from a customer; a worker's invoice never carries a payment.
-      ...(isOwner ? { paymentMethod: str('paymentMethod'), paidAmount: form.get('paidAmount') ? Number(form.get('paidAmount')) : undefined } : {}),
-      serviceCharges: form.get('serviceCharges') ? Number(form.get('serviceCharges')) : undefined,
-      discount: form.get('discount') ? Number(form.get('discount')) : undefined,
-      items: items.map((i) => ({ productId: i.productId, productName: i.productName || undefined, quantity: Number(i.quantity), unitPrice: Number(i.unitPrice) })),
-    }
-    const res = await action.run(() => api.post('/invoices', body), 'Invoice created')
-    if (res.ok) { setCreating(false); reload() }
+  // An invoice is always made for an order: pick one that has no live invoice yet, then fill in the bill.
+  const startInvoice = async (orderId) => {
+    setPicked({ loading: true })
+    try { setPicked(unwrap(await api.get(`/orders/${orderId}`))) } catch { setPicked(null) }
   }
   const load = async (id) => { try { setDetail(unwrap(await api.get(`/invoices/${id}`))) } catch { setDetail(null) } reload() }
   const open = async (inv) => { setDetail({ ...inv, loading: true }); await load(inv.id) }
@@ -45,13 +36,13 @@ export default function Invoices() {
     if (res.ok) { setPaying(false); load(detail.id) }
   }
   const cancel = async () => {
-    if (!window.confirm('Cancel this invoice? Stock will be returned to the warehouse.')) return
+    if (!window.confirm(detail.order ? `Cancel this invoice? Stock stays with order ${detail.order.orderNumber}.` : 'Cancel this invoice? Stock will be returned.')) return
     const res = await action.run(() => api.post(`/invoices/${detail.id}/cancel`), 'Invoice cancelled')
     if (res.ok) load(detail.id)
   }
 
   return <>
-    <PageHeader title="Invoices" description="Standalone sales invoices, separate from orders." actions={<Button variant="primary" onClick={() => { action.clearError(); setItems([{ ...BLANK }]); setCreating(true) }}>New invoice</Button>} />
+    <PageHeader title="Invoices" description="The bill for an order: prices, discount and payments. Each invoice is made from an order." actions={<Button variant="primary" onClick={() => { action.clearError(); setPicked(null); setCreating(true) }}>New invoice</Button>} />
     <Panel title="All invoices" toolbar={<>
       <label className="table-search"><input placeholder="Search customer or invoice no." aria-label="Search invoices" value={filters.search} onChange={(e) => set({ search: e.target.value })} /></label>
       <select aria-label="Filter by status" className="filter-select" value={filters.status} onChange={(e) => set({ status: e.target.value })}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
@@ -66,24 +57,14 @@ export default function Invoices() {
       ]} />}
     </Panel>
 
-    {creating && <FormModal wide title="New invoice" onClose={() => setCreating(false)} onSubmit={create} busy={action.busy} error={action.error} submitLabel="Create invoice">
-      <div className="form-row"><Field label="Customer name"><input name="customerName" required /></Field><Field label="Phone"><input name="customerPhone" type="tel" required /></Field></div>
-      <LineItems items={items} onChange={setItems} products={products} blank={BLANK} fields={[
-        { key: 'productId', label: 'Product', product: true, onPick: (p) => ({ productName: p?.name || '', unitPrice: p?.sellingPrice ?? p?.price ?? '' }) },
-        { key: 'quantity', label: 'Qty' }, { key: 'unitPrice', label: 'Price' },
-      ]} />
-      <Field label="Customer address"><input name="customerAddress" /></Field>
-      <div className="form-row">{isOwner && <Field label="Payment method"><input name="paymentMethod" placeholder="Cash" /></Field>}<Field label="Service charges"><input name="serviceCharges" type="number" min="0" step="0.01" /></Field></div>
-      <div className="form-row"><Field label="Discount"><input name="discount" type="number" min="0" step="any" /></Field>{isOwner && <Field label="Paid now" hint="Optional. Cannot be more than the total."><input name="paidAmount" type="number" min="0" step="any" /></Field>}</div>
-      {!isOwner && <p className="modal-note">Payments are recorded by an owner after the invoice is created.</p>}
-      <Field label="Notes"><input name="notes" /></Field>
-    </FormModal>}
-
+    {creating && !picked && <OrderPicker onClose={() => setCreating(false)} onPick={startInvoice} />}
+    {creating && picked && !picked.loading && <OrderInvoiceForm order={picked} onClose={() => { setCreating(false); setPicked(null) }} onCreated={() => { setCreating(false); setPicked(null); reload() }} />}
     {detail && !paying && <Modal wide title={`Invoice ${first(detail.invoiceNumber, '')}`} onClose={() => setDetail(null)}>
       {detail.loading ? <Loading /> : <>
         <dl className="detail-list">
           <div><dt>Customer</dt><dd>{first(detail.customerName, '—')}</dd></div>
           <div><dt>Status</dt><dd><Pill value={detail.status} /></dd></div>
+          {detail.order && <div><dt>Order</dt><dd>{detail.order.orderNumber}</dd></div>}
           <div><dt>Total</dt><dd>{money(totalOf(detail))}</dd></div>
           <div><dt>Balance</dt><dd>{money(balanceOf(detail))}</dd></div>
         </dl>
@@ -110,4 +91,19 @@ export default function Invoices() {
       <Field label="Note (optional)"><input name="notes" /></Field>
     </FormModal>}
   </>
+}
+
+function OrderPicker({ onClose, onPick }) {
+  const { data, loading, error, reload } = useResource('/orders?invoiceable=true&limit=100')
+  const { list } = asPage(data)
+  return <Modal wide title="New invoice: choose an order" onClose={onClose}>
+    <p className="modal-note">An invoice is made for an order. Only orders without an invoice are shown. Click an order, or its Create invoice button.</p>
+    {loading ? <Loading /> : error ? <ErrorBox message={error} onRetry={reload} /> : <DataTable rows={list} empty="No orders waiting for an invoice. Make an order first." onRowClick={(o) => onPick(o.id)} columns={[
+      { key: 'n', header: 'Order', render: (o) => <strong>{first(o.orderNumber, o.id)}</strong> },
+      { key: 'c', header: 'Customer', render: (o) => first(o.customerName, '—') },
+      { key: 'd', header: 'Date', render: (o) => date(o.createdAt) },
+      { key: 'a', header: '', align: 'right', render: (o) => <Button variant="primary" onClick={(e) => { e.stopPropagation(); onPick(o.id) }}>Create invoice</Button> },
+    ]} />}
+    <div className="modal-actions"><Button onClick={onClose}>Cancel</Button></div>
+  </Modal>
 }
