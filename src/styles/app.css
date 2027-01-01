@@ -190,6 +190,8 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .link-cell:hover { color: var(--brand-dark); text-decoration: underline; }
 .row-actions { display: inline-flex; gap: 6px; }
 .row-actions .secondary-button { height: 30px; padding: 0 10px; font-size: 12px; }
+.row-generate-invoice { white-space: nowrap; }
+.shopify-order-tag { display: inline-flex; align-items: center; padding: 4px 8px; border: 1px solid #c9ded3; border-radius: 14px; color: #17634d; background: #edf7f1; font-size: 12px; font-weight: 620; white-space: nowrap; }
 .status-danger { color: #a12d27; background: #fbe9e7; }
 .status-info { color: #1f4f8f; background: #e6eefa; }
 .danger-button { border: 1px solid #e3b4b0; color: #a12d27; background: #fff; }

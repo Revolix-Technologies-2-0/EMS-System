@@ -8,9 +8,15 @@ import PaymentHistory from '../components/PaymentHistory'
 import OrderInvoiceForm from '../components/OrderInvoiceForm'
 import { date, first, label, money, num, subtract } from '../utils/format'
 
-const STATUSES = ['PAID', 'PARTIAL', 'UNPAID', 'CANCELLED']
+const STATUSES = ['PAID', 'PARTIAL', 'UNPAID', 'CANCELLED', 'REFUNDED', 'PARTIALLY_REFUNDED']
 const totalOf = (i) => i.totalAmount
 const balanceOf = (i) => subtract(i.totalAmount, i.paidAmount)
+const isPendingCod = (invoice) => invoice.order?.channel === 'SHOPIFY' && invoice.status === 'UNPAID' && invoice.order.financialStatus === 'PENDING_COD'
+const invoiceStatusBadge = (invoice) => {
+  return isPendingCod(invoice)
+    ? <span className="status-pill status-draft"><i />COD, payment pending</span>
+    : <Pill value={invoice.status} />
+}
 
 export default function Invoices() {
   const { api, isOwner } = useApp()
@@ -51,7 +57,7 @@ export default function Invoices() {
         { key: 'n', header: 'Invoice', render: (i) => <strong>{first(i.invoiceNumber, i.id)}</strong> },
         { key: 'c', header: 'Customer', render: (i) => first(i.customerName, '—') },
         { key: 'd', header: 'Date', render: (i) => date(i.createdAt) },
-        { key: 's', header: 'Status', render: (i) => <Pill value={i.status} /> },
+        { key: 's', header: 'Status', render: (i) => invoiceStatusBadge(i) },
         { key: 'b', header: 'Balance', align: 'right', render: (i) => money(balanceOf(i)) },
         { key: 't', header: 'Total', align: 'right', render: (i) => money(totalOf(i)) },
       ]} />}
@@ -63,8 +69,14 @@ export default function Invoices() {
       {detail.loading ? <Loading /> : <>
         <dl className="detail-list">
           <div><dt>Customer</dt><dd>{first(detail.customerName, '—')}</dd></div>
-          <div><dt>Status</dt><dd><Pill value={detail.status} /></dd></div>
-          {detail.order && <div><dt>Order</dt><dd>{detail.order.orderNumber}</dd></div>}
+          <div><dt>{detail.order?.channel === 'SHOPIFY' ? 'Invoice status' : 'Status'}</dt><dd>{invoiceStatusBadge(detail)}</dd></div>
+          {detail.order && <div><dt>{detail.order.channel === 'SHOPIFY' ? 'Shopify order' : 'Order'}</dt><dd>{detail.order.channel === 'SHOPIFY' ? <span className="shopify-order-tag">Shopify order {first(detail.order.orderNumber, '')}</span> : detail.order.orderNumber}</dd></div>}
+          {detail.order?.channel === 'SHOPIFY' && <>
+            <div><dt>Shopify order</dt><dd><span className="shopify-order-tag">Shopify order {first(detail.order.orderNumber, '')}</span></dd></div>
+            <div><dt>Order status</dt><dd><Pill value={detail.order.status} /></dd></div>
+            <div><dt>Fulfillment</dt><dd><Pill value={detail.order.fulfillmentStatus} /></dd></div>
+            <div><dt>Order payment</dt><dd><Pill value={detail.order.financialStatus} /></dd></div>
+          </>}
           <div><dt>Total</dt><dd>{money(totalOf(detail))}</dd></div>
           <div><dt>Balance</dt><dd>{money(balanceOf(detail))}</dd></div>
         </dl>
@@ -74,10 +86,11 @@ export default function Invoices() {
           { key: 'u', header: 'Price', align: 'right', render: (i) => money(i.unitPrice) },
           { key: 't', header: 'Line total', align: 'right', render: (i) => money(i.totalPrice) },
         ]} />
-        {isOwner && <PaymentHistory path={`/invoices/${detail.id}/payments`} version={`${detail.paidAmount}-${detail.status}`} />}
+        {(isOwner || detail.order?.channel === 'SHOPIFY') && <PaymentHistory path={`/invoices/${detail.id}/payments`} version={`${detail.paidAmount}-${detail.status}`} />}
         {action.error && <p className="form-error" role="alert">{action.error}</p>}
         <div className="modal-actions">
           <Button onClick={() => setDetail(null)}>Close</Button>
+          {detail.order?.channel === 'SHOPIFY' && <Button onClick={() => load(detail.id)}>Refresh status</Button>}
           {isOwner && String(first(detail.status, '')).toUpperCase() !== 'CANCELLED' && <>
             <Button onClick={() => { action.clearError(); setPaying(true) }}>Record payment</Button>
             <Button className="danger-button" busy={action.busy} onClick={cancel}>Cancel invoice</Button>

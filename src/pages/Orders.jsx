@@ -18,6 +18,13 @@ const isCancelled = (o) => /cancel/i.test(String(status(o) || ''))
 // Money (totals, payments, profit) belongs to Invoices. Only orders that arrive from Shopify carry it, so only those show it.
 const hasMoney = (o) => o?.channel === 'SHOPIFY'
 const liveInvoice = (o) => asList(o?.invoices).find((i) => !/cancel/i.test(String(i.status || '')))
+const hasInvoice = (o) => {
+  const latest = asList(o?.invoices)[0]
+  if (!latest) return false
+  if (String(latest.status).toUpperCase() !== 'CANCELLED') return true
+  return isCancelled(o) || String(o.financialStatus).toUpperCase() === 'REFUNDED'
+}
+const canGenerateInvoice = (o) => o.channel === 'SHOPIFY' && !hasInvoice(o)
 
 export default function Orders() {
   const { api, isOwner } = useApp()
@@ -30,6 +37,7 @@ export default function Orders() {
   const [detail, setDetail] = useState(null)
   const [dialog, setDialog] = useState(null) // 'status' | 'payment'
   const action = useAction()
+  const invoiceAction = useAction()
   const set = (patch) => setFilters((f) => ({ ...f, page: 1, ...patch }))
 
   const create = async (form) => {
@@ -62,6 +70,12 @@ export default function Orders() {
     const res = await action.run(() => api.post(`/orders/${detail.id}/cancel`), 'Order cancelled')
     if (res.ok) refreshDetail(detail.id)
   }
+  const generateInvoice = async (order) => {
+    const res = await invoiceAction.run(() => api.post('/invoices', { orderId: order.id }), 'Invoice generated')
+    if (!res.ok) return
+    reload()
+    if (detail?.id === order.id) await refreshDetail(order.id)
+  }
 
   return <>
     <PageHeader title="Orders" description="A simple record of what each customer ordered. Bills, prices and calculations are in Invoices." actions={<Button variant="primary" onClick={() => { action.clearError(); setItems([{ ...BLANK }]); setCreating(true) }}>New order</Button>} />
@@ -75,10 +89,12 @@ export default function Orders() {
         { key: 'd', header: 'Date', render: (o) => date(o.createdAt) },
         { key: 's', header: 'Status', render: (o) => <Pill value={status(o)} /> },
         { key: 'f', header: 'Payment', render: (o) => (hasMoney(o) ? <Pill value={o.financialStatus} /> : '—') },
+        ...(list.some((o) => o.channel === 'SHOPIFY') ? [{ key: 'i', header: 'Invoice', render: (o) => canGenerateInvoice(o) ? <Button className="row-actions row-generate-invoice" busy={invoiceAction.busy} onClick={() => generateInvoice(o)}>Generate Invoice</Button> : null }] : []),
         { key: 'b', header: 'Balance', align: 'right', render: (o) => (hasMoney(o) ? money(balanceOf(o)) : '—') },
         { key: 't', header: 'Total', align: 'right', render: (o) => (hasMoney(o) ? money(totalOf(o)) : '—') },
       ]} />}
     </Panel>
+    {invoiceAction.error && <p className="form-error" role="alert">{invoiceAction.error}</p>}
 
     {creating && <FormModal wide title="New order" onClose={() => setCreating(false)} onSubmit={create} busy={action.busy} error={action.error} submitLabel="Create order">
       <div className="form-row"><Field label="Customer name"><input name="customerName" required /></Field><Field label="Phone"><input name="customerPhone" type="tel" required /></Field></div>
@@ -112,8 +128,10 @@ export default function Orders() {
         ]} />
         {isOwner && hasMoney(detail) && <PaymentHistory path={`/orders/${detail.id}/payments`} version={`${detail.paidAmount}-${detail.status}`} />}
         {action.error && <p className="form-error" role="alert">{action.error}</p>}
+        {invoiceAction.error && <p className="form-error" role="alert">{invoiceAction.error}</p>}
         <div className="modal-actions">
           <Button onClick={() => setDetail(null)}>Close</Button>
+          {canGenerateInvoice(detail) && <Button busy={invoiceAction.busy} onClick={() => generateInvoice(detail)}>Generate Invoice</Button>}
           {!isCancelled(detail) && <Button onClick={() => { action.clearError(); setDialog('status') }}>Update status</Button>}
           {!isCancelled(detail) && !hasMoney(detail) && !liveInvoice(detail) && <Button variant="primary" onClick={() => { action.clearError(); setDialog('invoice') }}>Create invoice</Button>}
           {isOwner && !isCancelled(detail) && <>{hasMoney(detail) && <Button onClick={() => { action.clearError(); setDialog('payment') }}>Record payment</Button>}<Button className="danger-button" busy={action.busy} onClick={cancel}>Cancel order</Button></>}
