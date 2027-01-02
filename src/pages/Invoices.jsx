@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import useResource from '../hooks/useResource'
 import useAction from '../hooks/useAction'
@@ -8,7 +8,20 @@ import PaymentHistory from '../components/PaymentHistory'
 import OrderInvoiceForm from '../components/OrderInvoiceForm'
 import { date, first, label, money, num, subtract } from '../utils/format'
 
-const STATUSES = ['PAID', 'PARTIAL', 'UNPAID', 'CANCELLED', 'REFUNDED', 'PARTIALLY_REFUNDED']
+const ORDER_STATUSES = [
+  'UNFULFILLED', 'PARTIALLY_FULFILLED', 'FULFILLED', 'IN_PROGRESS', 'ON_HOLD',
+  'SCHEDULED', 'REQUEST_DECLINED', 'FULFILLMENT_NOT_REQUIRED', 'PENDING', 'CONFIRMED',
+  'PROCESSING', 'READY_FOR_PICKUP', 'PACKED', 'DISPATCHED', 'DELIVERED', 'RETURNED', 'COMPLETED', 'CANCELLED',
+]
+const orderLabel = (value) => value === 'FULFILLMENT_NOT_REQUIRED' ? 'Not required' : value
+const orderBadge = ({ orderStatus, order }) => {
+  const fallback = order?.channel === 'SHOPIFY' && order.status !== 'CANCELLED'
+    ? order.fulfillmentStatus || order.status
+    : order?.status
+  const value = orderStatus ?? fallback
+  return value ? <Pill value={orderLabel(value)} /> : '\u2014'
+}
+const PAYMENT_STATUSES = ['PAID', 'PARTIAL', 'UNPAID', 'CANCELLED', 'REFUNDED', 'PARTIALLY_REFUNDED']
 const totalOf = (i) => i.totalAmount
 const balanceOf = (i) => subtract(i.totalAmount, i.paidAmount)
 const isPendingCod = (invoice) => invoice.order?.channel === 'SHOPIFY' && invoice.status === 'UNPAID' && invoice.order.financialStatus === 'PENDING_COD'
@@ -20,8 +33,12 @@ const invoiceStatusBadge = (invoice) => {
 
 export default function Invoices() {
   const { api, isOwner } = useApp()
-  const [filters, setFilters] = useState({ search: '', status: '', page: 1 })
-  const { data, loading, error, reload } = useResource(`/invoices${qs({ search: filters.search, status: filters.status, page: filters.page, pageSize: 20 })}`)
+  const [filters, setFilters] = useState({ search: '', orderStatus: '', status: '', page: 1 })
+  const { data, loading, error, reload } = useResource(`/invoices${qs({ ...filters, pageSize: 20 })}`)
+  useEffect(() => {
+    window.addEventListener('focus', reload)
+    return () => window.removeEventListener('focus', reload)
+  }, [reload])
   const { list, pagination } = asPage(data)
   const [creating, setCreating] = useState(false)
   const [picked, setPicked] = useState(null)
@@ -51,13 +68,21 @@ export default function Invoices() {
     <PageHeader title="Invoices" description="The bill for an order: prices, discount and payments. Each invoice is made from an order." actions={<Button variant="primary" onClick={() => { action.clearError(); setPicked(null); setCreating(true) }}>New invoice</Button>} />
     <Panel title="All invoices" toolbar={<>
       <label className="table-search"><input placeholder="Search customer or invoice no." aria-label="Search invoices" value={filters.search} onChange={(e) => set({ search: e.target.value })} /></label>
-      <select aria-label="Filter by status" className="filter-select" value={filters.status} onChange={(e) => set({ status: e.target.value })}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
+      <select aria-label="Filter by order status" className="filter-select" value={filters.orderStatus} onChange={(e) => set({ orderStatus: e.target.value })}>
+        <option value="">All order statuses</option>
+        {ORDER_STATUSES.map((s) => <option key={s} value={s}>{label(orderLabel(s))}</option>)}
+      </select>
+      <select aria-label="Filter by payment" className="filter-select" value={filters.status} onChange={(e) => set({ status: e.target.value })}>
+        <option value="">All payment statuses</option>
+        {PAYMENT_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+      </select>
     </>} footer={<Pager page={filters.page} pages={first(pagination?.totalPages, pagination?.pages)} onPage={(page) => setFilters((f) => ({ ...f, page }))} />}>
       {loading ? <Loading /> : error ? <ErrorBox message={error} onRetry={reload} /> : <DataTable rows={list} empty="No invoices match" onRowClick={open} columns={[
         { key: 'n', header: 'Invoice', render: (i) => <strong>{first(i.invoiceNumber, i.id)}</strong> },
         { key: 'c', header: 'Customer', render: (i) => first(i.customerName, '—') },
         { key: 'd', header: 'Date', render: (i) => date(i.createdAt) },
-        { key: 's', header: 'Status', render: (i) => invoiceStatusBadge(i) },
+        { key: 's', header: 'Status', render: orderBadge },
+        { key: 'payment', header: 'Payment', render: invoiceStatusBadge },
         { key: 'b', header: 'Balance', align: 'right', render: (i) => money(balanceOf(i)) },
         { key: 't', header: 'Total', align: 'right', render: (i) => money(totalOf(i)) },
       ]} />}
@@ -69,14 +94,9 @@ export default function Invoices() {
       {detail.loading ? <Loading /> : <>
         <dl className="detail-list">
           <div><dt>Customer</dt><dd>{first(detail.customerName, '—')}</dd></div>
-          <div><dt>{detail.order?.channel === 'SHOPIFY' ? 'Invoice status' : 'Status'}</dt><dd>{invoiceStatusBadge(detail)}</dd></div>
+          <div><dt>Status</dt><dd>{orderBadge(detail)}</dd></div>
+          <div><dt>Payment</dt><dd>{invoiceStatusBadge(detail)}</dd></div>
           {detail.order && <div><dt>{detail.order.channel === 'SHOPIFY' ? 'Shopify order' : 'Order'}</dt><dd>{detail.order.channel === 'SHOPIFY' ? <span className="shopify-order-tag">Shopify order {first(detail.order.orderNumber, '')}</span> : detail.order.orderNumber}</dd></div>}
-          {detail.order?.channel === 'SHOPIFY' && <>
-            <div><dt>Shopify order</dt><dd><span className="shopify-order-tag">Shopify order {first(detail.order.orderNumber, '')}</span></dd></div>
-            <div><dt>Order status</dt><dd><Pill value={detail.order.status} /></dd></div>
-            <div><dt>Fulfillment</dt><dd><Pill value={detail.order.fulfillmentStatus} /></dd></div>
-            <div><dt>Order payment</dt><dd><Pill value={detail.order.financialStatus} /></dd></div>
-          </>}
           <div><dt>Total</dt><dd>{money(totalOf(detail))}</dd></div>
           <div><dt>Balance</dt><dd>{money(balanceOf(detail))}</dd></div>
         </dl>
