@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import useResource from '../hooks/useResource'
 import useAction from '../hooks/useAction'
@@ -12,6 +12,20 @@ const STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'READY_FOR_PICKUP', 'DIS
 const FULFILLMENT = ['UNFULFILLED', 'PACKED', 'DISPATCHED', 'DELIVERED', 'RETURNED']
 const BLANK = { productId: '', productName: '', quantity: '1' }
 const status = (o) => o.status
+const SHOPIFY_FULFILLMENT = [
+  'UNFULFILLED', 'PARTIALLY_FULFILLED', 'FULFILLED', 'IN_PROGRESS',
+  'ON_HOLD', 'SCHEDULED', 'REQUEST_DECLINED', 'FULFILLMENT_NOT_REQUIRED',
+]
+const statusLabel = (value) => value === 'FULFILLMENT_NOT_REQUIRED' ? 'Not required' : value
+const tableStatus = (order) => order.channel === 'SHOPIFY' && order.status !== 'CANCELLED'
+  ? statusLabel(order.fulfillmentStatus || order.status)
+  : order.status
+
+const statusQuery = (value) => {
+  if (!value || value === 'CANCELLED') return { status: value }
+  if (SHOPIFY_FULFILLMENT.includes(value)) return { channel: 'SHOPIFY', fulfillmentStatus: value }
+  return { channel: 'INVENTORY_APP', status: value }
+}
 const totalOf = (o) => o.totalAmount
 const balanceOf = (o) => subtract(o.totalAmount, o.paidAmount)
 const isCancelled = (o) => /cancel/i.test(String(status(o) || ''))
@@ -29,7 +43,11 @@ const canGenerateInvoice = (o) => o.channel === 'SHOPIFY' && !hasInvoice(o)
 export default function Orders() {
   const { api, isOwner } = useApp()
   const [filters, setFilters] = useState({ search: '', status: '', page: 1 })
-  const { data, loading, error, reload } = useResource(`/orders${qs({ ...filters, limit: 20 })}`)
+  const { data, loading, error, reload } = useResource(`/orders${qs({ search: filters.search, page: filters.page, ...statusQuery(filters.status), limit: 20 })}`)
+  useEffect(() => {
+    window.addEventListener('focus', reload)
+    return () => window.removeEventListener('focus', reload)
+  }, [reload])
   const { list, pagination } = asPage(data)
   const products = asList(useResource('/products/selling').data)
   const [creating, setCreating] = useState(false)
@@ -81,13 +99,22 @@ export default function Orders() {
     <PageHeader title="Orders" description="A simple record of what each customer ordered. Bills, prices and calculations are in Invoices." actions={<Button variant="primary" onClick={() => { action.clearError(); setItems([{ ...BLANK }]); setCreating(true) }}>New order</Button>} />
     <Panel title="All orders" toolbar={<>
       <label className="table-search"><input placeholder="Search customer or order no." aria-label="Search orders" value={filters.search} onChange={(e) => set({ search: e.target.value })} /></label>
-      <select aria-label="Filter by status" className="filter-select" value={filters.status} onChange={(e) => set({ status: e.target.value })}><option value="">All statuses</option>{[...STATUSES, 'CANCELLED'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
+      <select aria-label="Filter by status" className="filter-select" value={filters.status} onChange={(e) => set({ status: e.target.value })}>
+        <option value="">All statuses</option>
+        <option value="CANCELLED">Cancelled</option>
+        <optgroup label="Shopify fulfillment">
+          {SHOPIFY_FULFILLMENT.map((s) => <option key={s} value={s}>{label(statusLabel(s))}</option>)}
+        </optgroup>
+        <optgroup label="Inventory app">
+          {STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+        </optgroup>
+      </select>
     </>} footer={<Pager page={filters.page} pages={first(pagination?.totalPages, pagination?.pages)} onPage={(page) => setFilters((f) => ({ ...f, page }))} />}>
       {loading ? <Loading /> : error ? <ErrorBox message={error} onRetry={reload} /> : <DataTable rows={list} empty="No orders match" onRowClick={open} columns={[
         { key: 'n', header: 'Order', render: (o) => <strong>{first(o.orderNumber, o.id)}</strong> },
         { key: 'c', header: 'Customer', render: (o) => first(o.customerName, '—') },
         { key: 'd', header: 'Date', render: (o) => date(o.createdAt) },
-        { key: 's', header: 'Status', render: (o) => <Pill value={status(o)} /> },
+        { key: 's', header: 'Status', render: (o) => <Pill value={tableStatus(o)} /> },
         { key: 'f', header: 'Payment', render: (o) => (hasMoney(o) ? <Pill value={o.financialStatus} /> : '—') },
         ...(list.some((o) => o.channel === 'SHOPIFY') ? [{ key: 'i', header: 'Invoice', render: (o) => canGenerateInvoice(o) ? <Button className="row-actions row-generate-invoice" busy={invoiceAction.busy} onClick={() => generateInvoice(o)}>Generate Invoice</Button> : null }] : []),
         { key: 'b', header: 'Balance', align: 'right', render: (o) => (hasMoney(o) ? money(balanceOf(o)) : '—') },
